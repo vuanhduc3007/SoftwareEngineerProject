@@ -20,6 +20,18 @@ The application is a Windows desktop tool for a librarian. It uses Python/Tkinte
 
 Member and loan workflows, reports, and CSV export are in the overall project scope, but are scheduled for later sprints in the supplied plan.
 
+### Member-create increment
+
+The initial member record contains a required name and optional email and phone
+values. Values are trimmed before saving. Email format and uniqueness rules are
+not defined in this increment.
+
+| ID | Given / When | Then |
+|---|---|---|
+| MC-01 Create | The caller provides a non-blank name and optional contact details. | A member is saved to the local SQLite database and its new ID is returned. |
+| MC-02 Required name | The caller provides a missing or whitespace-only name. | The operation raises a validation error and does not create a member. |
+| MC-03 Normalize | The caller provides values with surrounding whitespace. | Saved values have surrounding whitespace removed; blank optional values are stored as empty strings. |
+
 ## Acceptance checks
 
 These are observable, implementation-independent checks for the Sprint 1 book catalog.
