@@ -1,4 +1,4 @@
-"""SQLite-backed member creation."""
+"""SQLite-backed member creation and updates."""
 
 import sqlite3
 from pathlib import Path
@@ -14,19 +14,39 @@ class MemberRepository:
     def add_member(
         self, name: str | None, email: str | None = "", phone: str | None = ""
     ) -> int:
-        cleaned_name = (name or "").strip()
-        if not cleaned_name:
-            raise ValueError("Name is required.")
-
+        cleaned_name, cleaned_email, cleaned_phone = self._clean_details(
+            name, email, phone
+        )
         with connection_scope(self.database_path) as connection:
             cursor = connection.execute(
                 """
                 INSERT INTO members (name, email, phone)
                 VALUES (?, ?, ?)
                 """,
-                (cleaned_name, (email or "").strip(), (phone or "").strip()),
+                (cleaned_name, cleaned_email, cleaned_phone),
             )
         return cursor.lastrowid
+
+    def update_member(
+        self,
+        member_id: int,
+        name: str | None,
+        email: str | None = "",
+        phone: str | None = "",
+    ) -> bool:
+        cleaned_name, cleaned_email, cleaned_phone = self._clean_details(
+            name, email, phone
+        )
+        with connection_scope(self.database_path) as connection:
+            cursor = connection.execute(
+                """
+                UPDATE members
+                SET name = ?, email = ?, phone = ?
+                WHERE id = ?
+                """,
+                (cleaned_name, cleaned_email, cleaned_phone, member_id),
+            )
+        return cursor.rowcount > 0
 
     def get_member(self, member_id: int) -> sqlite3.Row | None:
         with connection_scope(self.database_path) as connection:
@@ -38,3 +58,12 @@ class MemberRepository:
                 """,
                 (member_id,),
             ).fetchone()
+
+    @staticmethod
+    def _clean_details(
+        name: str | None, email: str | None, phone: str | None
+    ) -> tuple[str, str, str]:
+        cleaned_name = (name or "").strip()
+        if not cleaned_name:
+            raise ValueError("Name is required.")
+        return cleaned_name, (email or "").strip(), (phone or "").strip()

@@ -18,7 +18,10 @@ The application is a Windows desktop tool for a librarian. It uses Python/Tkinte
 4. Book changes are stored locally in SQLite and remain available after the application is closed and reopened.
 5. The app provides clear feedback when an operation succeeds or cannot be completed because the input is invalid.
 
-Member and loan workflows, reports, and CSV export are in the overall project scope, but are scheduled for later sprints in the supplied plan.
+Member management is in the overall project scope. The member-create and
+member-edit increments below define the member repository behavior currently
+implemented. Loan workflows, reports, and CSV export are scheduled for later
+sprints in the supplied plan.
 
 ### Member-create increment
 
@@ -31,6 +34,18 @@ not defined in this increment.
 | MC-01 Create | The caller provides a non-blank name and optional contact details. | A member is saved to the local SQLite database and its new ID is returned. |
 | MC-02 Required name | The caller provides a missing or whitespace-only name. | The operation raises a validation error and does not create a member. |
 | MC-03 Normalize | The caller provides values with surrounding whitespace. | Saved values have surrounding whitespace removed; blank optional values are stored as empty strings. |
+
+### Member-edit increment
+
+Editing replaces the member's name, email, and phone values. The name remains
+required, optional contact values may be cleared, and a missing member ID does
+not create a new record.
+
+| ID | Given / When | Then |
+|---|---|---|
+| ME-01 Edit | The caller provides an existing member ID and valid updated details. | The existing record is updated, the operation returns true, and no duplicate is created. |
+| ME-02 Required name | The caller provides a missing or whitespace-only name. | The operation raises a validation error and leaves the existing record unchanged. |
+| ME-03 Missing member | The caller provides an ID that does not exist. | The operation returns false and does not create a member. |
 
 ## Acceptance checks
 

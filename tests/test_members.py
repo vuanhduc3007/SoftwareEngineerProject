@@ -43,3 +43,44 @@ class MemberRepositoryTests(unittest.TestCase):
             self.repository.add_member(None)
         self.assertIsNone(self.repository.get_member(1))
 
+    def test_update_member_trims_and_persists_values_without_duplicate(self):
+        member_id = self.repository.add_member(
+            "Alex Smith", "alex@example.com", "555-0100"
+        )
+
+        updated = self.repository.update_member(
+            member_id, "  Alex Johnson  ", " alex.johnson@example.com ", " 555-0199 "
+        )
+
+        self.assertTrue(updated)
+        member = MemberRepository(self.repository.database_path).get_member(
+            member_id
+        )
+        self.assertEqual(
+            (member["id"], member["name"], member["email"], member["phone"]),
+            (member_id, "Alex Johnson", "alex.johnson@example.com", "555-0199"),
+        )
+
+    def test_update_member_rejects_blank_name_without_changing_record(self):
+        member_id = self.repository.add_member(
+            "Alex Smith", "alex@example.com", "555-0100"
+        )
+
+        for name in (None, "", "   "):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError, "Name is required"):
+                    self.repository.update_member(member_id, name)
+
+        member = self.repository.get_member(member_id)
+        self.assertEqual(
+            (member["name"], member["email"], member["phone"]),
+            ("Alex Smith", "alex@example.com", "555-0100"),
+        )
+
+    def test_update_member_returns_false_for_missing_id_without_creating_record(self):
+        member_id = self.repository.add_member("Alex Smith")
+
+        self.assertFalse(self.repository.update_member(999, "Different Member"))
+        self.assertIsNone(self.repository.get_member(999))
+        self.assertIsNotNone(self.repository.get_member(member_id))
+
