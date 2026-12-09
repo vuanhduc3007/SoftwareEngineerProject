@@ -368,7 +368,7 @@ class BookForm(tk.Toplevel):
         self.destroy()
 
 class ConfirmDeleteDialog(tk.Toplevel):
-    def __init__(self, parent: tk.Misc) -> None:
+    def __init__(self, parent: tk.Misc, item_type: str = "book") -> None:
         super().__init__(parent)
         self.confirmed = False
 
@@ -394,7 +394,7 @@ class ConfirmDeleteDialog(tk.Toplevel):
 
         tk.Label(
             body,
-            text="Delete this book? This cannot be undone.",
+            text=f"Delete this {item_type}? This cannot be undone.",
             bg=COLOR_BG,
             fg=COLOR_TEXT,
             font=("Segoe UI", 11),
@@ -446,6 +446,201 @@ class ConfirmDeleteDialog(tk.Toplevel):
         self.destroy()
 
 
+class MemberWindow(tk.Toplevel):
+    SEARCH_PLACEHOLDER = "name, ID"
+
+    def __init__(self, parent: tk.Misc, repository: MemberRepository) -> None:
+        super().__init__(parent)
+        self.title("Members")
+        self.geometry("790x520")
+        self.minsize(650, 450)
+        self.configure(bg=COLOR_BG)
+        self.transient(parent)
+        self.repository = repository
+        self.query = tk.StringVar(self)
+        self.status = tk.StringVar(self)
+        self.fields = [tk.StringVar(self) for _ in range(3)]
+        self.editing_id: int | None = None
+        self.form_title = tk.StringVar(self, value="Add member")
+
+        header = tk.Frame(self, bg=COLOR_PRIMARY)
+        header.pack(fill="x")
+        tk.Label(
+            header, text="Members", bg=COLOR_PRIMARY, fg="white",
+            font=("Segoe UI", 18, "bold"),
+        ).pack(anchor="w", padx=24, pady=15)
+
+        footer = tk.Frame(self, bg=COLOR_SURFACE)
+        footer.pack(side="bottom", fill="x")
+        tk.Label(
+            footer, textvariable=self.status, bg=COLOR_SURFACE, fg=COLOR_TEXT,
+            font=("Segoe UI", 9),
+        ).pack(anchor="w", padx=24, pady=8)
+
+        content = tk.Frame(self, bg=COLOR_BG, padx=24, pady=20)
+        content.pack(fill="both", expand=True)
+        search = tk.Frame(content, bg=COLOR_BG)
+        search.pack(fill="x", pady=(0, 16))
+        tk.Label(
+            search, text="Search", bg=COLOR_BG, fg=COLOR_TEXT,
+            font=("Segoe UI", 10),
+        ).pack(side="left", padx=(0, 14))
+        search_box = RoundedEntry(search, textvariable=self.query, height=36)
+        search_box.pack(side="left", fill="x", expand=True)
+        self.search_entry = search_box.entry
+        self._has_placeholder = False
+        self.search_entry.bind("<FocusIn>", self._on_search_focus_in, add="+")
+        self.search_entry.bind("<FocusOut>", self._on_search_focus_out, add="+")
+        self.search_entry.bind("<Return>", lambda _event: self._refresh())
+        RoundedButton(search, text="Search", command=self._refresh, variant="primary").pack(
+            side="left", padx=(12, 8)
+        )
+        RoundedButton(search, text="Clear", command=self._clear_search, variant="secondary").pack(
+            side="left"
+        )
+
+        table_frame = tk.Frame(content, bg=COLOR_BORDER, padx=2, pady=2)
+        table_frame.pack(fill="both", expand=True)
+        columns = ("ID", "Name", "Email", "Phone")
+        self.table = ttk.Treeview(
+            table_frame, columns=columns, show="headings", selectmode="browse",
+            style="Catalog.Treeview", height=1,
+        )
+        for column, width in zip(columns, (60, 170, 200, 120)):
+            self.table.heading(column, text=column, anchor="w")
+            self.table.column(column, width=width, stretch=column != "ID")
+        scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+
+        buttons = tk.Frame(content, bg=COLOR_BG)
+        buttons.pack(fill="x", pady=(12, 16))
+        RoundedButton(buttons, text="Add", command=self._reset_form, variant="primary").pack(
+            side="left", padx=(0, 10)
+        )
+        RoundedButton(buttons, text="Edit", command=self._edit, variant="secondary").pack(side="left")
+
+        RoundedButton(buttons, text="Delete", command=self._delete, variant="danger").pack(
+            side="left", padx=(10, 0)
+        )
+
+        form = tk.Frame(content, bg=COLOR_BG)
+        form.pack(fill="x")
+        tk.Label(
+            form, textvariable=self.form_title, bg=COLOR_BG, fg=COLOR_TEXT,
+            font=("Segoe UI", 11, "bold"),
+        ).grid(row=0, column=0, columnspan=3, sticky="w")
+        for column, (label, variable) in enumerate(zip(("Name *", "Email", "Phone"), self.fields)):
+            form.columnconfigure(column, weight=1, uniform="member_fields")
+            tk.Label(
+                form, text=label, bg=COLOR_BG, fg=COLOR_TEXT, font=("Segoe UI", 10),
+            ).grid(row=1, column=column, sticky="w", pady=(8, 2))
+            field = RoundedEntry(form, textvariable=variable, width=100, height=36)
+            field.grid(row=2, column=column, sticky="ew", padx=(0, 10))
+            field.entry.bind("<Return>", lambda _event: self._save())
+            if column == 0:
+                self.name_entry = field.entry
+        RoundedButton(form, text="Save", command=self._save, variant="primary").grid(row=2, column=3)
+        self._set_search_placeholder()
+        self._refresh()
+
+    def _set_search_placeholder(self) -> None:
+        self._has_placeholder = True
+        self.search_entry.configure(fg=COLOR_MUTED)
+        self.query.set(self.SEARCH_PLACEHOLDER)
+
+    def _on_search_focus_in(self, _event=None) -> None:
+        if self._has_placeholder:
+            self._has_placeholder = False
+            self.search_entry.configure(fg=COLOR_TEXT)
+            self.query.set("")
+
+    def _on_search_focus_out(self, _event=None) -> None:
+        if not self.query.get().strip():
+            self._set_search_placeholder()
+
+    def _refresh(self) -> None:
+        query = self.query.get().strip()
+        if self._has_placeholder and query == self.SEARCH_PLACEHOLDER:
+            query = ""
+        members = self.repository.search_members(query) if query else self.repository.list_members()
+        self.table.delete(*self.table.get_children())
+        for member in members:
+            self.table.insert(
+                "", "end", iid=str(member["id"]),
+                values=tuple(member[key] for key in ("id", "name", "email", "phone")),
+            )
+        self.status.set(f"Members found: {len(members)}")
+
+    def _clear_search(self) -> None:
+        self._set_search_placeholder()
+        self._refresh()
+
+    def _reset_form(self) -> None:
+        self.editing_id = None
+        self.form_title.set("Add member")
+        for field in self.fields:
+            field.set("")
+        self.name_entry.focus_set()
+
+    def _edit(self) -> None:
+        selected = self.table.selection()
+        if not selected:
+            self.status.set("Select a member to edit.")
+            return
+        member = self.repository.get_member(int(selected[0]))
+        if member is None:
+            self._refresh()
+            self.status.set("The selected member no longer exists.")
+            return
+        self.editing_id = member["id"]
+        self.form_title.set(f"Edit member #{self.editing_id}")
+        for field, key in zip(self.fields, ("name", "email", "phone")):
+            field.set(member[key] or "")
+        self.name_entry.focus_set()
+
+    def _delete(self) -> None:
+        selected = self.table.selection()
+        if not selected:
+            self.status.set("Select a member to delete.")
+            return
+        member_id = int(selected[0])
+        dialog = ConfirmDeleteDialog(self, item_type="member")
+        self.wait_window(dialog)
+        if not dialog.confirmed:
+            return
+        try:
+            if not self.repository.delete_member(member_id):
+                raise ValueError("The selected member no longer exists.")
+        except ValueError as error:
+            messagebox.showerror("Delete failed", str(error), parent=self)
+            return
+        if self.editing_id == member_id:
+            self._reset_form()
+        self._refresh()
+        self.status.set(f"Member #{member_id} deleted.")
+
+    def _save(self) -> None:
+        name, email, phone = (field.get() for field in self.fields)
+        try:
+            if self.editing_id is None:
+                member_id = self.repository.add_member(name, email, phone)
+            else:
+                member_id = self.editing_id
+                if not self.repository.update_member(member_id, name, email, phone):
+                    raise ValueError("The selected member no longer exists.")
+        except ValueError as error:
+            messagebox.showerror("Invalid member", str(error), parent=self)
+            return
+        self._reset_form()
+        self._clear_search()
+        rows = str(member_id)
+        self.table.selection_set(rows)
+        self.table.see(rows)
+        self.status.set(f"Member #{member_id} saved.")
+
+
 class LoanWindow(tk.Toplevel):
     def __init__(
         self,
@@ -453,7 +648,7 @@ class LoanWindow(tk.Toplevel):
         database_path: str | Path,
     ) -> None:
         super().__init__(parent)
-        self.title("Loans")
+        self.title("Checkout")
         self.geometry("980x620")
         self.minsize(820, 520)
         self.configure(bg=COLOR_BG)
@@ -653,7 +848,7 @@ class LoanWindow(tk.Toplevel):
     def _refresh_history(self) -> None:
         for item in self.loan_table.get_children():
             self.loan_table.delete(item)
-        loans = self.loan_repository.list_loans()
+        loans = sorted(self.loan_repository.list_loans(), key=lambda loan: loan["id"])
         for loan in loans:
             status = self.loan_repository.loan_status(loan)
             self.loan_table.insert(
@@ -765,16 +960,20 @@ class LibraryApplication(tk.Tk):
         )
         RoundedButton(
             navigation,
-            text="Loans",
+            text="Checkout",
             command=self._open_loans,
             variant="secondary",
             padx=18,
             pady=7,
         ).pack(side="left", padx=(0, 10))
-        for tab_label in ("Members (later)", "Reports (later)"):
-            RoundedButton(
-                navigation, text=tab_label, variant="muted", state="disabled", padx=14, pady=7
-            ).pack(side="left", padx=(0, 10))
+        RoundedButton(
+            navigation, text="Members", command=self._open_members,
+            variant="secondary", padx=14, pady=7,
+        ).pack(side="left", padx=(0, 10))
+        RoundedButton(
+            navigation, text="Reports (later)", variant="muted",
+            state="disabled", padx=14, pady=7,
+        ).pack(side="left", padx=(0, 10))
 
         search_frame = tk.Frame(content, bg=COLOR_BG)
         search_frame.grid(row=1, column=0, sticky="ew", pady=(0, 16))
@@ -872,6 +1071,9 @@ class LibraryApplication(tk.Tk):
             font=("Segoe UI", 9),
             anchor="w",
         ).pack(fill="both", expand=True, padx=24, pady=8)
+
+    def _open_members(self) -> None:
+        MemberWindow(self, self.member_repository)
 
     def _open_loans(self) -> None:
         LoanWindow(self, self.database_path)
