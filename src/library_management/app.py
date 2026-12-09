@@ -6,12 +6,15 @@ import math
 import struct
 import tkinter as tk
 import zlib
+from datetime import date, timedelta
 from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 from .books import Book, BookRepository
 from .database import default_database_path
+from .loans import LoanRepository
+from .members import MemberRepository
 
 COLOR_PRIMARY = "#2f6091"
 COLOR_PRIMARY_HOVER = "#254d75"
@@ -442,6 +445,240 @@ class ConfirmDeleteDialog(tk.Toplevel):
         self.confirmed = False
         self.destroy()
 
+
+class LoanWindow(tk.Toplevel):
+    def __init__(
+        self,
+        parent: tk.Misc,
+        database_path: str | Path,
+    ) -> None:
+        super().__init__(parent)
+        self.title("Loans")
+        self.geometry("980x620")
+        self.minsize(820, 520)
+        self.configure(bg=COLOR_BG)
+        self.transient(parent)
+
+        self.book_repository = BookRepository(database_path)
+        self.member_repository = MemberRepository(database_path)
+        self.loan_repository = LoanRepository(database_path)
+
+        self.book_id_var = tk.StringVar()
+        self.member_id_var = tk.StringVar()
+        self.due_date_var = tk.StringVar(
+            value=(date.today() + timedelta(days=14)).isoformat()
+        )
+        self.loan_id_var = tk.StringVar()
+        self.status_var = tk.StringVar(value="Status: Ready.")
+
+        content = tk.Frame(self, bg=COLOR_BG, padx=24, pady=20)
+        content.pack(fill="both", expand=True)
+        content.columnconfigure(0, weight=1)
+        content.rowconfigure(3, weight=1)
+
+        tk.Label(
+            content,
+            text="Checkout",
+            bg=COLOR_BG,
+            fg=COLOR_TEXT,
+            font=("Segoe UI", 12, "bold"),
+        ).grid(row=0, column=0, sticky="w", pady=(0, 10))
+
+        checkout = tk.Frame(content, bg=COLOR_BG)
+        checkout.grid(row=1, column=0, sticky="ew", pady=(0, 18))
+        fields = (
+            ("Book ID", self.book_id_var),
+            ("Member ID", self.member_id_var),
+            ("Due date (YYYY-MM-DD)", self.due_date_var),
+        )
+        for column, (label, variable) in enumerate(fields):
+            tk.Label(
+                checkout,
+                text=label,
+                bg=COLOR_BG,
+                fg=COLOR_TEXT,
+                font=("Segoe UI", 9),
+            ).grid(row=0, column=column * 2, sticky="w", padx=(0, 8), pady=(0, 6))
+            width = 160 if column < 2 else 190
+            RoundedEntry(checkout, textvariable=variable, width=width, height=36).grid(
+                row=1, column=column * 2, sticky="ew", padx=(0, 12)
+            )
+            checkout.columnconfigure(column * 2, weight=1)
+        RoundedButton(
+            checkout,
+            text="Checkout",
+            command=self._checkout,
+            variant="primary",
+            padx=18,
+            pady=7,
+        ).grid(row=1, column=6, padx=(8, 0))
+
+        history_header = tk.Frame(content, bg=COLOR_BG)
+        history_header.grid(row=2, column=0, sticky="ew", pady=(0, 8))
+        tk.Label(
+            history_header,
+            text="Loan history",
+            bg=COLOR_BG,
+            fg=COLOR_TEXT,
+            font=("Segoe UI", 12, "bold"),
+        ).pack(side="left")
+
+        return_frame = tk.Frame(history_header, bg=COLOR_BG)
+        return_frame.pack(side="right")
+        tk.Label(
+            return_frame,
+            text="Loan ID",
+            bg=COLOR_BG,
+            fg=COLOR_TEXT,
+            font=("Segoe UI", 9),
+        ).pack(side="left", padx=(0, 8))
+        RoundedEntry(
+            return_frame, textvariable=self.loan_id_var, width=110, height=36
+        ).pack(side="left", padx=(0, 8))
+        RoundedButton(
+            return_frame,
+            text="Process return",
+            command=self._return,
+            variant="secondary",
+            padx=16,
+            pady=7,
+        ).pack(side="left")
+
+        table_border = tk.Frame(content, bg=COLOR_BORDER, padx=1, pady=1)
+        table_border.grid(row=3, column=0, sticky="nsew")
+        table_border.columnconfigure(0, weight=1)
+        table_border.rowconfigure(0, weight=1)
+
+        columns = ("id", "book", "member", "checkout", "due", "returned", "status")
+        self.loan_table = ttk.Treeview(
+            table_border,
+            columns=columns,
+            show="headings",
+            selectmode="browse",
+            style="Catalog.Treeview",
+        )
+        headings = {
+            "id": "Loan ID",
+            "book": "Book",
+            "member": "Member",
+            "checkout": "Checkout",
+            "due": "Due",
+            "returned": "Returned",
+            "status": "Status",
+        }
+        widths = {
+            "id": 70,
+            "book": 210,
+            "member": 180,
+            "checkout": 110,
+            "due": 110,
+            "returned": 110,
+            "status": 100,
+        }
+        for column in columns:
+            self.loan_table.heading(column, text=headings[column], anchor="w")
+            self.loan_table.column(column, width=widths[column], anchor="w")
+        self.loan_table.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(
+            table_border, orient="vertical", command=self.loan_table.yview
+        )
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        self.loan_table.configure(yscrollcommand=scrollbar.set)
+
+        status_bar = tk.Frame(self, bg=COLOR_SURFACE, height=36)
+        status_bar.pack(fill="x", side="bottom")
+        status_bar.pack_propagate(False)
+        tk.Label(
+            status_bar,
+            textvariable=self.status_var,
+            bg=COLOR_SURFACE,
+            fg=COLOR_TEXT,
+            font=("Segoe UI", 9),
+            anchor="w",
+        ).pack(fill="both", expand=True, padx=24, pady=8)
+
+        self._refresh_history()
+
+    def _set_status(self, message: str) -> None:
+        self.status_var.set(f"Status: {message}")
+
+    def _checkout(self) -> None:
+        try:
+            book_id = int(self.book_id_var.get().strip())
+            member_id = int(self.member_id_var.get().strip())
+        except ValueError:
+            messagebox.showerror(
+                "Invalid checkout",
+                "Book ID and Member ID must be numbers.",
+                parent=self,
+            )
+            return
+
+        try:
+            loan_id = self.loan_repository.checkout_book(
+                book_id,
+                member_id,
+                self.due_date_var.get(),
+            )
+        except ValueError as error:
+            messagebox.showerror("Invalid checkout", str(error), parent=self)
+            return
+
+        self.loan_id_var.set(str(loan_id))
+        self._refresh_history()
+        self._set_status("Book checked out successfully.")
+
+    def _return(self) -> None:
+        try:
+            loan_id = int(self.loan_id_var.get().strip())
+        except ValueError:
+            messagebox.showerror(
+                "Invalid return",
+                "Loan ID must be a number.",
+                parent=self,
+            )
+            return
+
+        if not self.loan_repository.return_loan(loan_id):
+            messagebox.showerror(
+                "Return failed",
+                "This loan is missing or has already been returned.",
+                parent=self,
+            )
+            return
+
+        self._refresh_history()
+        self._set_status("Book returned successfully.")
+
+    def _refresh_history(self) -> None:
+        for item in self.loan_table.get_children():
+            self.loan_table.delete(item)
+        loans = self.loan_repository.list_loans()
+        for loan in loans:
+            status = self.loan_repository.loan_status(loan)
+            self.loan_table.insert(
+                "",
+                "end",
+                values=(
+                    loan["id"],
+                    loan["book_title"],
+                    loan["member_name"],
+                    loan["checkout_date"],
+                    loan["due_date"],
+                    loan["return_date"] or "",
+                    status,
+                ),
+            )
+
+        overdue_count = len(self.loan_repository.get_overdue_loans())
+        if loans:
+            self._set_status(
+                f"{len(loans)} loan(s) shown. {overdue_count} overdue."
+            )
+        else:
+            self._set_status("No loan history found.")
+
+
 class LibraryApplication(tk.Tk):
     SEARCH_PLACEHOLDER = "title, author, ISBN or category"
 
@@ -452,7 +689,10 @@ class LibraryApplication(tk.Tk):
         self.minsize(780, 500)
         self.configure(bg=COLOR_BG)
 
-        self.repository = BookRepository(database_path or default_database_path())
+        self.database_path = database_path or default_database_path()
+        self.repository = BookRepository(self.database_path)
+        self.member_repository = MemberRepository(self.database_path)
+        self.loan_repository = LoanRepository(self.database_path)
         self.search_var = tk.StringVar()
         self.status_var = tk.StringVar(value="Status: Ready.")
         self._book_ids: list[int] = []
@@ -523,7 +763,15 @@ class LibraryApplication(tk.Tk):
         RoundedButton(navigation, text="Books", variant="primary", padx=18, pady=7).pack(
             side="left", padx=(0, 10)
         )
-        for tab_label in ("Members (later)", "Loans (later)", "Reports (later)"):
+        RoundedButton(
+            navigation,
+            text="Loans",
+            command=self._open_loans,
+            variant="secondary",
+            padx=18,
+            pady=7,
+        ).pack(side="left", padx=(0, 10))
+        for tab_label in ("Members (later)", "Reports (later)"):
             RoundedButton(
                 navigation, text=tab_label, variant="muted", state="disabled", padx=14, pady=7
             ).pack(side="left", padx=(0, 10))
@@ -624,6 +872,9 @@ class LibraryApplication(tk.Tk):
             font=("Segoe UI", 9),
             anchor="w",
         ).pack(fill="both", expand=True, padx=24, pady=8)
+
+    def _open_loans(self) -> None:
+        LoanWindow(self, self.database_path)
 
     def _set_placeholder(self) -> None:
         self._has_placeholder = True

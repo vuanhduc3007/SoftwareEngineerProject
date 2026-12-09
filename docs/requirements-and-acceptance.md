@@ -61,6 +61,33 @@ Wildcard characters in names are treated as literal text.
 | MS-03 Empty result | The caller provides a blank query or no member matches. | An empty list is returned. |
 | MS-04 Literal search | The name fragment contains `%` or `_`. | Those characters match literally, not as wildcards. |
 
+### Sprint 2 checkout increment
+
+| ID | Given / When | Then |
+|---|---|---|
+| CO-01 Checkout | An existing member selects an available existing book and supplies an ISO `YYYY-MM-DD` due date at or after today. | A loan is created and the book is no longer available. |
+| CO-02 Member required | A checkout refers to a member ID that does not exist. | The operation raises a validation error and creates no loan. |
+| CO-03 Book required | A checkout refers to a book ID that does not exist. | The operation raises a validation error and creates no loan. |
+| CO-04 Available book | A checkout is attempted while the book already has an active (not returned) loan. | The operation raises a validation error and creates no second active loan. |
+| CO-05 Due date | The due date is missing, invalid, or before the checkout date. | The operation raises a validation error and creates no loan. |
+
+### Sprint 2 return increment
+
+| ID | Given / When | Then |
+|---|---|---|
+| RT-01 Return | The librarian returns a currently active loan. | The return date is set to today and the book becomes available. |
+| RT-02 Missing return | The loan ID or book ID has no active loan. | The operation returns false or raises a clear missing-loan error and does not change history. |
+| RT-03 One return | The same active loan is returned twice. | Only the first return is recorded; the second operation does not change the original return date. |
+
+### Sprint 2 loan history increment
+
+| ID | Given / When | Then |
+|---|---|---|
+| LH-01 History | Loan history is requested. | It includes loan ID, book, member, checkout date, due date, return date, and derived status. |
+| LH-02 Active and overdue | A loan is active and its due date is before today. | Its status is `Overdue`; otherwise an active on-time loan is `Active`. |
+| LH-03 Returned | A loan has a return date. | Its status is `Returned`, regardless of whether it was returned after the due date. |
+| LH-04 Filtering | History is requested for one member or book. | Only matching loans are returned, ordered by checkout date and ID descending. |
+
 ## Acceptance checks
 
 These are observable, implementation-independent checks for the Sprint 1 book catalog.
