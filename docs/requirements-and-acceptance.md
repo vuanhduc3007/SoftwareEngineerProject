@@ -18,8 +18,8 @@ The application is a Windows desktop tool for a librarian. It uses Python/Tkinte
 4. Book changes are stored locally in SQLite and remain available after the application is closed and reopened.
 5. The app provides clear feedback when an operation succeeds or cannot be completed because the input is invalid.
 
-Member management is in the overall project scope. The member-create and
-member-edit increments below define the member repository behavior currently
+Member management is in the overall project scope. The member-create, edit, and
+search increments below define the member repository behavior currently
 implemented. Loan workflows, reports, and CSV export are scheduled for later
 sprints in the supplied plan.
 
@@ -46,6 +46,20 @@ not create a new record.
 | ME-01 Edit | The caller provides an existing member ID and valid updated details. | The existing record is updated, the operation returns true, and no duplicate is created. |
 | ME-02 Required name | The caller provides a missing or whitespace-only name. | The operation raises a validation error and leaves the existing record unchanged. |
 | ME-03 Missing member | The caller provides an ID that does not exist. | The operation returns false and does not create a member. |
+
+### Member-search increment
+
+An integer or a string containing only digits is an exact member ID search.
+Other non-blank strings search names by case-insensitive substring. Results
+include the member's ID, name, email, phone, and creation time, ordered by ID.
+Wildcard characters in names are treated as literal text.
+
+| ID | Given / When | Then |
+|---|---|---|
+| MS-01 ID search | The caller searches by an existing member ID as an integer or digits. | The matching member's information is returned. |
+| MS-02 Name search | The caller provides a non-numeric name fragment. | All matching members are returned case-insensitively, ordered by ID. |
+| MS-03 Empty result | The caller provides a blank query or no member matches. | An empty list is returned. |
+| MS-04 Literal search | The name fragment contains `%` or `_`. | Those characters match literally, not as wildcards. |
 
 ## Acceptance checks
 

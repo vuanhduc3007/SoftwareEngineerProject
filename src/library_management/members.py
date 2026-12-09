@@ -59,6 +59,34 @@ class MemberRepository:
                 (member_id,),
             ).fetchone()
 
+    def search_members(self, query: str | int) -> list[sqlite3.Row]:
+        if isinstance(query, int):
+            member = self.get_member(query)
+            return [member] if member is not None else []
+
+        term = query.strip()
+        if not term:
+            return []
+        if term.isdecimal():
+            member = self.get_member(int(term))
+            return [member] if member is not None else []
+
+        escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace(
+            "_", "\\_"
+        )
+        pattern = f"%{escaped_term}%"
+        with connection_scope(self.database_path) as connection:
+            rows = connection.execute(
+                """
+                SELECT id, name, email, phone, created_at
+                FROM members
+                WHERE name LIKE ? ESCAPE '\\' COLLATE NOCASE
+                ORDER BY id
+                """,
+                (pattern,),
+            ).fetchall()
+        return rows
+
     @staticmethod
     def _clean_details(
         name: str | None, email: str | None, phone: str | None
