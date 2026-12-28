@@ -1,6 +1,6 @@
 # Library Management System
 
-A Windows desktop application for a librarian to manage books and members, check books out and return them, review loan status and reports, and export loan history to CSV. The planned stack is Python, Tkinter, and a local SQLite database.
+A Windows desktop application for a librarian to manage books and members, check books out and return them, review loan status and reports, and export loan history to CSV. The app uses Python, Tkinter, and a local SQLite database.
 
 ## Project setup
 
@@ -15,4 +15,26 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-The application entry point will be documented here when the app shell is added. Sprint 1 requirements and book-catalog acceptance checks are in [docs/requirements-and-acceptance.md](docs/requirements-and-acceptance.md).
+## Run from the project folder
+
+```powershell
+$env:PYTHONPATH = "src"
+py -m library_management.app
+```
+
+On first launch, the library owner should create the first administrator before giving anyone else access. Use **Add admin** while signed in as an administrator to create additional administrators. Sign out to switch accounts.
+
+Readers choose **Create reader account** on the sign-in screen. Select an available book and click **Borrow book** to borrow it for 14 days. **My loans** shows only the signed-in reader's history. Staff record physical returns through **Checkout**.
+
+Email is a local login identifier. No verification email is sent. Each reader registration creates a new member. Existing records are never automatically claimed by email. Editing contact details in Members does not change login credentials. Members linked to accounts and books or members with loan history cannot be deleted.
+
+Accounts, books and loans share the SQLite database under `%LOCALAPPDATA%\LibraryManagementSystem\library.db` for the current Windows profile. Roles restrict actions inside the application. Anyone with direct write access to this file can change the database. This is a local desktop project, with no shared server.
+
+## Tests
+
+```powershell
+$env:PYTHONPATH = "src"
+py -m unittest discover -s tests
+```
+
+See [acceptance checks](docs/requirements-and-acceptance.md) and [regression results](docs/test-3.3.md).

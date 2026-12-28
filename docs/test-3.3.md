@@ -1,7 +1,7 @@
 Lê Việt Đức
 # Sprint 3: Integration and regression tests (WBS 3.3)
 
-**Status:** Automated checks completed with the dashboard and loan reports (3.1) and CSV export (3.2) combined. One issue is open for task 3.4.
+**Status:** Automated checks completed with the dashboard and loan reports (3.1) and CSV export (3.2) combined. The deletion defect found in 3.3 has been fixed and retested.
 
 Run all tests from the project folder (PowerShell):
 
@@ -21,18 +21,10 @@ py -m unittest discover -s tests
 | A member with loan history cannot be deleted | Pass |
 | Dashboard counts and loan reports match saved records, update on Refresh, and export to CSV | Pass |
 | CSV export: empty history, cancelled save, and a file that cannot be saved | Pass |
-| A book with loan history shows an error when deleted | **Fail** (see below) |
+| A book with loan history shows an error when deleted | Pass (after fix) |
 
-## 2. Issue for task 3.4
+## 2. Follow-up verification
 
-**Deleting a book that has loan history shows no message.**
+The original delete action raised an unhandled SQLite foreign-key error. The interface now shows "Delete failed" and keeps both the book and its history. Regression tests cover active and returned loans. The original expected-failure marker has been removed.
 
-- Steps: check out a book, go to Books, select it, click Delete, and confirm.
-- Expected: a "Delete failed" message, as when deleting a member with loan history.
-- Actual: nothing appears to happen. The book and its loans are kept, but `BookRepository.delete_book` raises an unhandled `sqlite3.IntegrityError`.
-- After fixing: remove `@unittest.expectedFailure` from `test_book_with_loan_history_shows_error_when_deleted` in `tests/test_regression.py`.
-
-## 3. Remaining
-
-- Run all tests again after the 3.4 fix is merged.
-- Open an exported CSV in Excel on Windows and check the columns and Vietnamese names.
+A sample CSV opened in Windows Excel with all nine columns. The title, Vietnamese member name and loan status displayed correctly.

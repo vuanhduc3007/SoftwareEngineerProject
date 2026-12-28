@@ -61,6 +61,16 @@ def initialize_database(database_path: str | Path) -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
+            CREATE TABLE IF NOT EXISTS accounts (
+                email TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                salt BLOB NOT NULL,
+                digest BLOB NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('admin', 'reader')),
+                member_id INTEGER UNIQUE REFERENCES members(id) ON DELETE RESTRICT,
+                CHECK ((role = 'reader') = (member_id IS NOT NULL))
+            );
+
             CREATE TABLE IF NOT EXISTS loans (
                 id INTEGER PRIMARY KEY,
                 book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE RESTRICT,

@@ -35,6 +35,9 @@ class ApplicationRegressionTests(unittest.TestCase):
         except tk.TclError as error:
             self.skipTest(f"No display available: {error}")
         self.app.withdraw()
+        if not self.app.accounts.has_admin():
+            self.app.accounts.register("Admin", "admin@example.org", "test-password", admin=True)
+        self.app._login("admin@example.org", "test-password")
         self.app.wait_window = lambda _window=None: None
 
     def close_app(self):
@@ -77,6 +80,70 @@ class ApplicationRegressionTests(unittest.TestCase):
     def select_book(self, book_id):
         index = self.app._book_ids.index(book_id)
         self.app.book_table.selection_set(self.app.book_table.get_children()[index])
+
+    def test_reader_access_and_private_history(self):
+        book = self.add_book()
+        other = self.add_book("Other title")
+        self.checkout(self.open_loans(), other, self.add_member())
+        self.app._show_form("reader")
+        form = self.app.form
+        for entry, value in zip(form.fields.values(), ("Reader", "reader@example.org",
+                                                        "password1", "password1")):
+            entry.insert(0, value)
+        form.submit()
+        reader = self.app.accounts.require("reader")
+        for action in (self.app._open_loans, self.app._open_members, self.app._open_reports,
+                       self.app._new_admin, self.app._add_book, self.app._edit_book,
+                       self.app._delete_book):
+            with self.assertRaises(PermissionError):
+                action()
+        with self.assertRaises(PermissionError):
+            self.app.accounts.register("Admin", "second@example.org", "password1", admin=True)
+        self.select_book(book)
+        self.messagebox.askyesno.return_value = True
+        self.app._borrow()
+        self.assertIn(book, self.app.loan_repository.borrowed_book_ids())
+        self.assertEqual(self.app.loan_repository.list_loans(reader.member_id)[0]["book_id"], book)
+        self.app._my_loans()
+        window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel))
+        table = next(w for w in window.winfo_children() if w.winfo_class() == "Treeview")
+        self.assertEqual([row[0] for row in self.rows(table)], ["Clean Code"])
+        self.app._show_form("login")
+        self.assertFalse(window.winfo_exists())
+        with self.assertRaises(PermissionError):
+            self.app._borrow()
+        self.close_app()
+        self.open_app()
+        self.app._show_form("login")
+        self.app._login(" READER@example.org ", "password1")
+        self.assertEqual(self.app.accounts.current, reader)
+        self.assertEqual(len(self.app.loan_repository.list_loans(reader.member_id)), 1)
+
+    def test_admin_registration_and_invalid_credentials(self):
+        accounts = self.app.accounts
+        accounts.register("Second", "second@example.org", "password2", admin=True)
+        self.app._show_form("login")
+        with self.assertRaises(ValueError):
+            accounts.login("second@example.org", "invalid")
+        self.assertIsNone(accounts.current)
+        self.app._login("second@example.org", "password2")
+        self.assertEqual(accounts.require("admin").name, "Second")
+        with self.assertRaises(ValueError):
+            accounts.register("Duplicate", "SECOND@example.org", "password2")
+        with self.assertRaises(ValueError):
+            accounts.register("Reader", "bad-address", "password2")
+        self.assertEqual(self.app.member_repository.list_members(), [])
+
+    def test_returned_book_history_survives_delete(self):
+        book = self.add_book()
+        member = self.add_member()
+        loans = self.open_loans()
+        self.checkout(loans, book, member)
+        loans._return()
+        self.select_book(book)
+        self.app._delete_book()
+        self.assertEqual(self.messagebox.showerror.call_args.args[0], "Delete failed")
+        self.assertIsNotNone(self.app.loan_repository.list_loans(member)[0]["return_date"])
 
     def test_full_workflow_persists_and_exports_after_restart(self):
         book_id = self.add_book("Lập trình Python")
@@ -171,8 +238,6 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.messagebox.showerror.assert_called_once()
         self.assertIsNotNone(self.app.member_repository.get_member(member_id))
 
-    # Known defect handed to task 3.4 (docs/test-3.3.md). Remove the decorator once fixed.
-    @unittest.expectedFailure
     def test_book_with_loan_history_shows_error_when_deleted(self):
         book_id, member_id = self.add_book(), self.add_member()
         self.checkout(self.open_loans(), book_id, member_id)

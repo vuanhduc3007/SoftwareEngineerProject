@@ -11,3 +11,7 @@ build/
 *.db
 .idea/
 .vscode/
+
+.server-packages/
+server-url.txt
+server.log
