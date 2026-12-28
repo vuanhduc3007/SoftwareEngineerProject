@@ -1,4 +1,3 @@
-import csv
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -7,11 +6,11 @@ from pathlib import Path
 from library_management.books import BookRepository
 from library_management.loans import LoanRepository
 from library_management.members import MemberRepository
-from library_management.reports import dashboard_counts, export_loan_history, loan_report
+from library_management.reports import dashboard_counts, loan_report
 
 
 class ReportTests(unittest.TestCase):
-    def test_saved_workflows_match_dashboard_and_csv_after_reopen(self):
+    def test_dashboard_and_report_match_saved_records(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "library.db"
             books = BookRepository(database)
@@ -45,21 +44,8 @@ class ReportTests(unittest.TestCase):
             )
             self.assertEqual([row[-1] for row in rows], ["Returned", "Active", "Overdue"])
 
-            destination = Path(directory) / "history.csv"
-            export_loan_history(destination, rows)
-            with destination.open(encoding="utf-8-sig", newline="") as stream:
-                reader = csv.reader(stream)
-                self.assertEqual(next(reader), [
-                    "Loan ID", "Book", "Member", "Checkout Date", "Due Date",
-                    "Return Date", "Status",
-                ])
-                self.assertEqual(list(reader), [[str(value) for value in row] for row in rows])
-
-    def test_empty_history_exports_headers(self):
+    def test_empty_dashboard_and_report(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "library.db"
             rows = loan_report(LoanRepository(database))
             self.assertEqual(set(dashboard_counts(database, rows).values()), {0})
-            destination = Path(directory) / "history.csv"
-            export_loan_history(destination, rows)
-            self.assertEqual(len(destination.read_text(encoding="utf-8-sig").splitlines()), 1)

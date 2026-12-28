@@ -1,17 +1,10 @@
-"""Dashboard totals and CSV export for saved library records."""
+"""Dashboard totals and loan reports for saved library records."""
 
-import csv
 from collections import Counter
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from .database import connection_scope
 from .loans import LoanRepository
-
-LOAN_COLUMNS = (
-    "Loan ID", "Book", "Member", "Checkout Date", "Due Date", "Return Date", "Status"
-)
-
 
 def loan_report(repository: LoanRepository) -> list[tuple]:
     return [
@@ -38,17 +31,3 @@ def dashboard_counts(database_path: str | Path, rows: list[tuple]) -> dict[str, 
         "Overdue": statuses["Overdue"],
         "Returned": statuses["Returned"],
     }
-
-
-def export_loan_history(path: str | Path, rows: list[tuple]) -> None:
-    destination = Path(path)
-    with NamedTemporaryFile(dir=destination.parent, delete=False) as temporary:
-        temporary_path = Path(temporary.name)
-    try:
-        with temporary_path.open("w", encoding="utf-8-sig", newline="") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(LOAN_COLUMNS)
-            writer.writerows(rows)
-        temporary_path.replace(destination)
-    finally:
-        temporary_path.unlink(missing_ok=True)

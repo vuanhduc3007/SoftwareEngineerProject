@@ -3,20 +3,19 @@
 from __future__ import annotations
 
 import math
-import sqlite3
 import struct
 import tkinter as tk
 import zlib
 from datetime import date, timedelta
 from pathlib import Path
 from tkinter import font as tkfont
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 from .books import Book, BookRepository
 from .database import default_database_path
 from .loans import LoanRepository
 from .members import MemberRepository
-from .reports import dashboard_counts, export_loan_history, loan_report
+from .reports import dashboard_counts, loan_report
 
 COLOR_PRIMARY = "#2f6091"
 COLOR_PRIMARY_HOVER = "#254d75"
@@ -737,10 +736,6 @@ class LoanWindow(tk.Toplevel):
             RoundedButton(
                 actions, text="Refresh", command=self._refresh_history,
                 variant="secondary",
-            ).pack(side="left", padx=(0, 8))
-            RoundedButton(
-                actions, text="Export CSV", command=self._export_history,
-                variant="primary",
             ).pack(side="left")
         else:
             return_frame = tk.Frame(history_header, bg=COLOR_BG)
@@ -872,6 +867,8 @@ class LoanWindow(tk.Toplevel):
 
     def _refresh_history(self) -> None:
         rows = loan_report(self.loan_repository)
+        if not self.reports:
+            rows.sort(key=lambda row: row[0])
         for item in self.loan_table.get_children():
             self.loan_table.delete(item)
         for row in rows:
@@ -886,24 +883,6 @@ class LoanWindow(tk.Toplevel):
             self._set_status(f"{len(rows)} loan(s) shown. {overdue_count} overdue.")
         else:
             self._set_status("No loan history found.")
-
-    def _export_history(self) -> None:
-        path = filedialog.asksaveasfilename(
-            parent=self,
-            title="Export loan history",
-            initialfile="loan-history.csv",
-            defaultextension=".csv",
-            filetypes=[("CSV files", "*.csv")],
-        )
-        if not path:
-            return
-        try:
-            rows = loan_report(self.loan_repository)
-            export_loan_history(path, rows)
-        except (OSError, sqlite3.Error) as error:
-            messagebox.showerror("Export failed", str(error), parent=self)
-            return
-        self._set_status(f"Exported {len(rows)} loan(s) to {Path(path).name}.")
 
 
 class LibraryApplication(tk.Tk):
@@ -1215,14 +1194,7 @@ class LibraryApplication(tk.Tk):
         self.wait_window(dialog)
         if not dialog.confirmed:
             return
-        try:
-            deleted = self.repository.delete_book(book.id)
-        except sqlite3.IntegrityError:
-            messagebox.showerror(
-                "Delete failed", "This book has loan history and cannot be deleted.", parent=self
-            )
-            return
-        if deleted:
+        if self.repository.delete_book(book.id):
             self._load_books(self._get_search_query())
             self._set_status("Book deleted successfully.")
         else:
