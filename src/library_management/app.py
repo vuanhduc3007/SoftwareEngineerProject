@@ -16,6 +16,7 @@ from .database import default_database_path
 from .exports import export_loan_history
 from .loans import LoanRepository
 from .members import MemberRepository
+from .reports import dashboard_counts, loan_report
 
 COLOR_PRIMARY = "#2f6091"
 COLOR_PRIMARY_HOVER = "#254d75"
@@ -647,9 +648,13 @@ class LoanWindow(tk.Toplevel):
         self,
         parent: tk.Misc,
         database_path: str | Path,
+        *,
+        reports: bool = False,
     ) -> None:
         super().__init__(parent)
-        self.title("Checkout")
+        self.title("Reports" if reports else "Checkout")
+        self.database_path = database_path
+        self.reports = reports
         self.geometry("980x620")
         self.minsize(820, 520)
         self.configure(bg=COLOR_BG)
@@ -672,42 +677,49 @@ class LoanWindow(tk.Toplevel):
         content.columnconfigure(0, weight=1)
         content.rowconfigure(3, weight=1)
 
-        tk.Label(
-            content,
-            text="Checkout",
-            bg=COLOR_BG,
-            fg=COLOR_TEXT,
-            font=("Segoe UI", 12, "bold"),
-        ).grid(row=0, column=0, sticky="w", pady=(0, 10))
-
-        checkout = tk.Frame(content, bg=COLOR_BG)
-        checkout.grid(row=1, column=0, sticky="ew", pady=(0, 18))
-        fields = (
-            ("Book ID", self.book_id_var),
-            ("Member ID", self.member_id_var),
-            ("Due date (YYYY-MM-DD)", self.due_date_var),
-        )
-        for column, (label, variable) in enumerate(fields):
+        if reports:
+            self.dashboard_var = tk.StringVar()
             tk.Label(
-                checkout,
-                text=label,
+                content, textvariable=self.dashboard_var, bg=COLOR_SURFACE,
+                fg=COLOR_TEXT, font=("Segoe UI", 11, "bold"), padx=12, pady=12,
+            ).grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        else:
+            tk.Label(
+                content,
+                text="Checkout",
                 bg=COLOR_BG,
                 fg=COLOR_TEXT,
-                font=("Segoe UI", 9),
-            ).grid(row=0, column=column * 2, sticky="w", padx=(0, 8), pady=(0, 6))
-            width = 160 if column < 2 else 190
-            RoundedEntry(checkout, textvariable=variable, width=width, height=36).grid(
-                row=1, column=column * 2, sticky="ew", padx=(0, 12)
+                font=("Segoe UI", 12, "bold"),
+            ).grid(row=0, column=0, sticky="w", pady=(0, 10))
+
+            checkout = tk.Frame(content, bg=COLOR_BG)
+            checkout.grid(row=1, column=0, sticky="ew", pady=(0, 18))
+            fields = (
+                ("Book ID", self.book_id_var),
+                ("Member ID", self.member_id_var),
+                ("Due date (YYYY-MM-DD)", self.due_date_var),
             )
-            checkout.columnconfigure(column * 2, weight=1)
-        RoundedButton(
-            checkout,
-            text="Checkout",
-            command=self._checkout,
-            variant="primary",
-            padx=18,
-            pady=7,
-        ).grid(row=1, column=6, padx=(8, 0))
+            for column, (label, variable) in enumerate(fields):
+                tk.Label(
+                    checkout,
+                    text=label,
+                    bg=COLOR_BG,
+                    fg=COLOR_TEXT,
+                    font=("Segoe UI", 9),
+                ).grid(row=0, column=column * 2, sticky="w", padx=(0, 8), pady=(0, 6))
+                width = 160 if column < 2 else 190
+                RoundedEntry(checkout, textvariable=variable, width=width, height=36).grid(
+                    row=1, column=column * 2, sticky="ew", padx=(0, 12)
+                )
+                checkout.columnconfigure(column * 2, weight=1)
+            RoundedButton(
+                checkout,
+                text="Checkout",
+                command=self._checkout,
+                variant="primary",
+                padx=18,
+                pady=7,
+            ).grid(row=1, column=6, padx=(8, 0))
 
         history_header = tk.Frame(content, bg=COLOR_BG)
         history_header.grid(row=2, column=0, sticky="ew", pady=(0, 8))
@@ -727,26 +739,34 @@ class LoanWindow(tk.Toplevel):
             pady=7,
         ).pack(side="left", padx=(16, 0))
 
-        return_frame = tk.Frame(history_header, bg=COLOR_BG)
-        return_frame.pack(side="right")
-        tk.Label(
-            return_frame,
-            text="Loan ID",
-            bg=COLOR_BG,
-            fg=COLOR_TEXT,
-            font=("Segoe UI", 9),
-        ).pack(side="left", padx=(0, 8))
-        RoundedEntry(
-            return_frame, textvariable=self.loan_id_var, width=110, height=36
-        ).pack(side="left", padx=(0, 8))
-        RoundedButton(
-            return_frame,
-            text="Process return",
-            command=self._return,
-            variant="secondary",
-            padx=16,
-            pady=7,
-        ).pack(side="left")
+        if reports:
+            actions = tk.Frame(history_header, bg=COLOR_BG)
+            actions.pack(side="right")
+            RoundedButton(
+                actions, text="Refresh", command=self._refresh_history,
+                variant="secondary",
+            ).pack(side="left")
+        else:
+            return_frame = tk.Frame(history_header, bg=COLOR_BG)
+            return_frame.pack(side="right")
+            tk.Label(
+                return_frame,
+                text="Loan ID",
+                bg=COLOR_BG,
+                fg=COLOR_TEXT,
+                font=("Segoe UI", 9),
+            ).pack(side="left", padx=(0, 8))
+            RoundedEntry(
+                return_frame, textvariable=self.loan_id_var, width=110, height=36
+            ).pack(side="left", padx=(0, 8))
+            RoundedButton(
+                return_frame,
+                text="Process return",
+                command=self._return,
+                variant="secondary",
+                padx=16,
+                pady=7,
+            ).pack(side="left")
 
         table_border = tk.Frame(content, bg=COLOR_BORDER, padx=1, pady=1)
         table_border.grid(row=3, column=0, sticky="nsew")
@@ -886,30 +906,21 @@ class LoanWindow(tk.Toplevel):
         self._set_status(f"Exported {count} loan(s) to {Path(destination).name}.")
 
     def _refresh_history(self) -> None:
+        rows = loan_report(self.loan_repository)
+        if not self.reports:
+            rows.sort(key=lambda row: row[0])
         for item in self.loan_table.get_children():
             self.loan_table.delete(item)
-        loans = sorted(self.loan_repository.list_loans(), key=lambda loan: loan["id"])
-        for loan in loans:
-            status = self.loan_repository.loan_status(loan)
-            self.loan_table.insert(
-                "",
-                "end",
-                values=(
-                    loan["id"],
-                    loan["book_title"],
-                    loan["member_name"],
-                    loan["checkout_date"],
-                    loan["due_date"],
-                    loan["return_date"] or "",
-                    status,
-                ),
-            )
+        for row in rows:
+            self.loan_table.insert("", "end", values=row)
 
-        overdue_count = len(self.loan_repository.get_overdue_loans())
-        if loans:
-            self._set_status(
-                f"{len(loans)} loan(s) shown. {overdue_count} overdue."
-            )
+        if self.reports:
+            totals = dashboard_counts(self.database_path, rows)
+            self.dashboard_var.set("     ".join(f"{name}: {value}" for name, value in totals.items()))
+
+        overdue_count = sum(row[-1] == "Overdue" for row in rows)
+        if rows:
+            self._set_status(f"{len(rows)} loan(s) shown. {overdue_count} overdue.")
         else:
             self._set_status("No loan history found.")
 
@@ -1011,8 +1022,7 @@ class LibraryApplication(tk.Tk):
             variant="secondary", padx=14, pady=7,
         ).pack(side="left", padx=(0, 10))
         RoundedButton(
-            navigation, text="Reports (later)", variant="muted",
-            state="disabled", padx=14, pady=7,
+            navigation, text="Reports", command=self._open_reports, variant="secondary", padx=14, pady=7,
         ).pack(side="left", padx=(0, 10))
 
         search_frame = tk.Frame(content, bg=COLOR_BG)
@@ -1114,6 +1124,9 @@ class LibraryApplication(tk.Tk):
 
     def _open_members(self) -> None:
         MemberWindow(self, self.member_repository)
+
+    def _open_reports(self) -> None:
+        LoanWindow(self, self.database_path, reports=True)
 
     def _open_loans(self) -> None:
         LoanWindow(self, self.database_path)
