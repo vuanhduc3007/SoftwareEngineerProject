@@ -12,11 +12,11 @@ The application is a Windows desktop tool for a librarian. It uses Python/Tkinte
 
 ### Sprint 1 book-catalog increment
 
-1. The librarian can create a book record.
-2. The librarian can view the catalog and select a record to edit or delete.
-3. The librarian can search the catalog and see matching books.
-4. Book changes are stored locally in SQLite and remain available after the application is closed and reopened.
-5. The app provides clear feedback when an operation succeeds or cannot be completed because the input is invalid.
+- **FR-01 Create:** The librarian can create a book record.
+- **FR-02 Maintain:** The librarian can view the catalog and select a record to edit or delete.
+- **FR-03 Search:** The librarian can search the catalog and see matching books.
+- **FR-04 Persist:** Book changes are stored locally in SQLite and remain available after the application is closed and reopened.
+- **FR-05 Feedback:** The app provides clear feedback when an operation succeeds or cannot be completed because the input is invalid.
 
 Member management is in the overall project scope. The member-create, edit, and
 search increments below define the member repository behavior currently
@@ -106,3 +106,21 @@ These are observable, implementation-independent checks for the Sprint 1 book ca
 ## Agreed catalog rules
 
 The catalog uses Title and Author as required fields; ISBN and Category are optional. Search covers all four fields without case sensitivity. These rules match the Sprint 1 UI sketch and implemented catalog. The Sprint 1 scope does not define ISBN uniqueness.
+
+## Sprint 1 traceability
+
+This matrix links each book-catalog requirement to its observable acceptance checks, implementation, and evidence. “Not covered by an automated check” identifies a gap; implementation code alone is not counted as a passed acceptance check.
+
+| Requirement | Acceptance checks | Implementation | Test evidence and coverage |
+|---|---|---|---|
+| FR-01 Create | AC-01, AC-02 | `src/library_management/app.py` (`BookForm._save`, `LibraryApplication._save_book`); `src/library_management/books.py` (`BookRepository.add_book`) | `tests/test_regression.py::test_full_workflow_persists_and_exports_after_restart` creates a book through the application save path, but this Tkinter regression test was skipped in the available runner. No dedicated automated check for blank book title/author was found. |
+| FR-02 Maintain | AC-03, AC-04, AC-08 | `src/library_management/app.py` (`_edit_book`, `_delete_book`, `ConfirmDeleteDialog`); `src/library_management/books.py` (`update_book`, `delete_book`) | `tests/test_regression.py::test_book_edit_search_and_delete` covers edit and confirmed delete; the Tkinter test was skipped in the available runner. AC-08 cancellation has no automated check in the repository. |
+| FR-03 Search | AC-05, AC-06 | `src/library_management/app.py` (`_search`, `_load_books`, `_clear_search`); `src/library_management/books.py` (`list_books`) | `tests/test_regression.py::test_book_edit_search_and_delete` covers a matching search; the Tkinter test was skipped in the available runner. No explicit automated no-match check for books was found. |
+| FR-04 Persist | AC-07 | `src/library_management/database.py` (`initialize_database`, `connection_scope`); `src/library_management/books.py` | `tests/test_regression.py::test_full_workflow_persists_and_exports_after_restart` closes and reopens the app and checks saved book data; the Tkinter test was skipped in the available runner. |
+| FR-05 Feedback | AC-01, AC-02, AC-04, AC-06, AC-08 | `src/library_management/app.py` (`BookForm._save`, `_load_books`, `_set_status`, `_delete_book`) | Relevant GUI outcomes overlap with `test_book_edit_search_and_delete`, which was skipped. Invalid-input, no-match, and cancel feedback have no dedicated automated checks. |
+
+### Verification status
+
+The latest existing suite run discovered 32 tests: 21 passed and 11 Tkinter regression tests were skipped because the bundled Python could not locate a usable Tcl `init.tcl`. The skipped checks include book edit/search/delete and app-restart persistence. The passing tests therefore do not establish that all eight UI acceptance checks passed.
+
+Automated coverage gaps identified by this trace are AC-02 (invalid required book fields), AC-06 (no matching books), and AC-08 (cancel delete). Run the skipped GUI regression tests in a normal Windows Python/Tkinter environment and record manual results for acceptance checks without matching automated coverage before reporting full UI acceptance.
