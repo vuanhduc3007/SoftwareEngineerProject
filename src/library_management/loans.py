@@ -41,6 +41,7 @@ class LoanRepository:
             raise ValueError("Due date must be on or after the checkout date.")
 
         with connection_scope(self.database_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
             book = connection.execute(
                 "SELECT id FROM books WHERE id = ?", (book_id,)
             ).fetchone()

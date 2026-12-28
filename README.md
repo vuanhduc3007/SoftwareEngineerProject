@@ -15,4 +15,15 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-The application entry point will be documented here when the app shell is added. Sprint 1 requirements and book-catalog acceptance checks are in [docs/requirements-and-acceptance.md](docs/requirements-and-acceptance.md).
+Run from the project root in PowerShell:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m library_management.app
+```
+
+The application saves data in `%LOCALAPPDATA%\LibraryManagementSystem\library.db` on Windows.
+
+See the [user guide and demo script](docs/user-guide.md) and the [requirements and acceptance checks](docs/requirements-and-acceptance.md).
+
+Run the regression suite from the project root with `python -m unittest discover -s tests -v` after setting `PYTHONPATH` as above.
