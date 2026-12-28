@@ -1,0 +1,242 @@
+"""Regression tests that drive the main workflows through the application windows."""
+
+import csv
+import tempfile
+import tkinter as tk
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+from library_management.app import LibraryApplication, LoanWindow, MemberWindow
+
+
+class ApplicationRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.folder = Path(self.temp_dir.name)
+        self.database_path = self.folder / "library.db"
+
+        # Replace blocking dialogs; tests check how they were called.
+        for name in ("messagebox", "filedialog", "ConfirmDeleteDialog"):
+            patcher = patch(f"library_management.app.{name}")
+            setattr(self, name, patcher.start())
+            self.addCleanup(patcher.stop)
+        self.ConfirmDeleteDialog.return_value.confirmed = True
+
+        self.app = None
+        self.open_app()
+        self.addCleanup(self.close_app)
+
+    def open_app(self):
+        try:
+            self.app = LibraryApplication(self.database_path)
+        except tk.TclError as error:
+            self.skipTest(f"No display available: {error}")
+        self.app.withdraw()
+        self.app.wait_window = lambda _window=None: None
+
+    def close_app(self):
+        if self.app is not None:
+            self.app.destroy()
+            self.app = None
+
+    def open_members(self):
+        window = MemberWindow(self.app, self.app.member_repository)
+        window.wait_window = lambda _window=None: None
+        return window
+
+    def open_loans(self):
+        return LoanWindow(self.app, self.database_path)
+
+    @staticmethod
+    def rows(table):
+        return [
+            tuple(str(value) for value in table.item(item, "values"))
+            for item in table.get_children()
+        ]
+
+    def add_book(self, title="Clean Code", author="Robert Martin"):
+        self.app._save_book(None, title, author, "", "")
+        return self.app.repository.list_books()[-1].id
+
+    def add_member(self, name="Nguyễn Văn Ánh"):
+        window = self.open_members()
+        window.fields[0].set(name)
+        window._save()
+        member_id = int(window.table.selection()[0])
+        window.destroy()
+        return member_id
+
+    def checkout(self, window, book_id, member_id):
+        window.book_id_var.set(str(book_id))
+        window.member_id_var.set(str(member_id))
+        window._checkout()
+
+    def select_book(self, book_id):
+        index = self.app._book_ids.index(book_id)
+        self.app.book_table.selection_set(self.app.book_table.get_children()[index])
+
+    def test_full_workflow_persists_and_exports_after_restart(self):
+        book_id = self.add_book("Lập trình Python")
+        member_id = self.add_member()
+        loans = self.open_loans()
+        self.checkout(loans, book_id, member_id)
+        self.assertEqual(self.rows(loans.loan_table)[0][-1], "Active")
+
+        loans._return()
+        self.assertEqual(self.rows(loans.loan_table)[0][-1], "Returned")
+        self.checkout(loans, book_id, member_id)
+        self.messagebox.showerror.assert_not_called()
+
+        self.close_app()
+        self.open_app()
+
+        self.assertEqual(self.rows(self.app.book_table)[0][1], "Lập trình Python")
+        loans = self.open_loans()
+        destination = self.folder / "history.csv"
+        self.filedialog.asksaveasfilename.return_value = str(destination)
+        loans._export_csv()
+
+        with open(destination, encoding="utf-8-sig", newline="") as csv_file:
+            exported = list(csv.DictReader(csv_file))
+        today = date.today().isoformat()
+        due = (date.today() + timedelta(days=14)).isoformat()
+        self.assertEqual(
+            [
+                (
+                    row["Loan ID"], row["Book title"], row["Member name"],
+                    row["Checkout date"], row["Due date"], row["Return date"],
+                    row["Status"],
+                )
+                for row in exported
+            ],
+            self.rows(loans.loan_table),
+        )
+        self.assertEqual(
+            [(row["Due date"], row["Return date"], row["Status"]) for row in exported],
+            [(due, today, "Returned"), (due, "", "Active")],
+        )
+        self.assertIn("Exported 2 loan(s)", loans.status_var.get())
+
+    def test_book_edit_search_and_delete(self):
+        first_id = self.add_book("Clean Code")
+        second_id = self.add_book("Refactoring", "Martin Fowler")
+        self.app._save_book(first_id, "Clean Code 2", "Robert Martin", "", "Software")
+
+        self.app._has_placeholder = False
+        self.app.search_var.set("software")
+        self.app._search()
+        self.assertEqual([row[1] for row in self.rows(self.app.book_table)], ["Clean Code 2"])
+
+        self.app._clear_search()
+        self.select_book(second_id)
+        self.app._delete_book()
+        self.assertEqual(self.app._book_ids, [first_id])
+
+    def test_edited_names_appear_in_loan_history(self):
+        book_id, member_id = self.add_book(), self.add_member()
+        self.checkout(self.open_loans(), book_id, member_id)
+
+        self.app._save_book(book_id, "New title", "Robert Martin", "", "")
+        members = self.open_members()
+        members.table.selection_set(str(member_id))
+        members._edit()
+        members.fields[0].set("New name")
+        members._save()
+
+        self.assertEqual(
+            self.rows(self.open_loans().loan_table)[0][1:3], ("New title", "New name")
+        )
+
+    def test_unavailable_book_cannot_be_checked_out_again(self):
+        book_id, member_id = self.add_book(), self.add_member()
+        loans = self.open_loans()
+        self.checkout(loans, book_id, member_id)
+        self.checkout(loans, book_id, member_id)
+
+        self.messagebox.showerror.assert_called_once_with(
+            "Invalid checkout", "Book is currently unavailable.", parent=loans
+        )
+        self.assertEqual(len(self.rows(loans.loan_table)), 1)
+
+    def test_member_with_loan_history_cannot_be_deleted(self):
+        book_id, member_id = self.add_book(), self.add_member()
+        self.checkout(self.open_loans(), book_id, member_id)
+        members = self.open_members()
+        members.table.selection_set(str(member_id))
+        members._delete()
+
+        self.messagebox.showerror.assert_called_once()
+        self.assertIsNotNone(self.app.member_repository.get_member(member_id))
+
+    # Known defect handed to task 3.4 (docs/test-3.3.md). Remove the decorator once fixed.
+    @unittest.expectedFailure
+    def test_book_with_loan_history_shows_error_when_deleted(self):
+        book_id, member_id = self.add_book(), self.add_member()
+        self.checkout(self.open_loans(), book_id, member_id)
+        self.select_book(book_id)
+        self.app._delete_book()
+
+        self.messagebox.showerror.assert_called_once()
+        self.assertIsNotNone(self.app.repository.get_book(book_id))
+
+    def test_reports_match_saved_records_and_export(self):
+        member_id = self.add_member()
+        book_ids = [self.add_book(title) for title in ("One", "Two", "Three", "Four")]
+        loans = self.open_loans()
+        self.checkout(loans, book_ids[0], member_id)
+        yesterday = date.today() - timedelta(days=1)
+        self.app.loan_repository.checkout_book(book_ids[1], member_id, yesterday, yesterday)
+
+        self.app._open_reports()
+        reports = self.app.winfo_children()[-1]
+        self.assertEqual(
+            reports.dashboard_var.get().split("     "),
+            ["Books: 4", "Members: 1", "Loans: 2", "Active: 1", "Overdue: 1", "Returned: 0"],
+        )
+
+        self.checkout(loans, book_ids[2], member_id)
+        loans._return()
+        reports._refresh_history()
+        self.assertEqual(
+            reports.dashboard_var.get().split("     "),
+            ["Books: 4", "Members: 1", "Loans: 3", "Active: 1", "Overdue: 1", "Returned: 1"],
+        )
+
+        destination = self.folder / "report.csv"
+        self.filedialog.asksaveasfilename.return_value = str(destination)
+        reports._export_csv()
+        with open(destination, encoding="utf-8-sig", newline="") as csv_file:
+            exported = {
+                (row["Loan ID"], row["Book title"], row["Status"])
+                for row in csv.DictReader(csv_file)
+            }
+        self.assertEqual(
+            exported, {(row[0], row[1], row[-1]) for row in self.rows(reports.loan_table)}
+        )
+        self.assertEqual({status for _, _, status in exported}, {"Active", "Overdue", "Returned"})
+
+    def test_export_handles_empty_history_cancel_and_unwritable_file(self):
+        loans = self.open_loans()
+        loans._export_csv()
+        self.messagebox.showinfo.assert_called_once()
+        self.filedialog.asksaveasfilename.assert_not_called()
+
+        self.checkout(loans, self.add_book(), self.add_member())
+        self.filedialog.asksaveasfilename.return_value = ""
+        loans._export_csv()
+        self.assertEqual(list(self.folder.glob("*.csv")), [])
+        self.messagebox.showerror.assert_not_called()
+
+        self.filedialog.asksaveasfilename.return_value = str(
+            self.folder / "missing-folder" / "history.csv"
+        )
+        loans._export_csv()
+        self.messagebox.showerror.assert_called_once()
+        self.assertEqual(self.messagebox.showerror.call_args.args[0], "Export failed")
+
+
+if __name__ == "__main__":
+    unittest.main()
