@@ -1,8 +1,8 @@
-# Sprint 1: Requirements and acceptance checks
+# Library requirements and acceptance checks
 
 **Project:** Library Management System  
-**Sprint:** 1 (Weeks 10–11)  
-**Owner:** Vũ Anh Đức (WBS 1.1)  
+**Original sprint:** 1 (Weeks 10–11)<br>
+**Original owner:** Vũ Anh Đức (WBS 1.1)<br>
 **Task deliverable:** Feature list and simple acceptance checks  
 **Status:** Agreed Sprint 1 baseline; reflected in the catalog implementation and sprint review.
 
@@ -18,10 +18,7 @@ The application is a Windows desktop tool for a librarian. It uses Python/Tkinte
 - **FR-04 Persist:** Book changes are stored locally in SQLite and remain available after the application is closed and reopened.
 - **FR-05 Feedback:** The app provides clear feedback when an operation succeeds or cannot be completed because the input is invalid.
 
-Member management is in the overall project scope. The member-create, edit, and
-search increments below define the member repository behavior currently
-implemented. Loan workflows, reports, and CSV export are scheduled for later
-sprints in the supplied plan.
+The following scenarios cover the Sprint 2 repositories. The [feature specifications](traceability-matrix.md) extend this baseline with member deletion, reporting, CSV, local accounts and reader borrowing. The later rules are retrospective additions.
 
 ### Member-create increment
 
@@ -97,11 +94,12 @@ These are observable, implementation-independent checks for the Sprint 1 book ca
 | AC-01 Create | The app is open and the librarian enters valid book details and saves. | A new book appears in the catalog with the entered details. |
 | AC-02 Required input | The librarian attempts to save a book with a required value missing or whitespace-only. | The app explains the input problem and does not create an incomplete record. |
 | AC-03 Edit | A saved book is selected, changed, and saved. | The catalog shows the updated values; no duplicate record is created by the edit. |
-| AC-04 Delete | A saved book is selected and the librarian confirms deletion. | The book no longer appears in the catalog or search results. |
+| AC-04 Delete | The librarian confirms deletion of a book with no loan history. | The book no longer appears in the catalog or search results. |
 | AC-05 Search match | The librarian searches for text present in a book's searchable details. | Matching book records are shown. |
 | AC-06 Search no match | The librarian searches for text not present in any book. | No unrelated book is shown and the empty result is clear. |
 | AC-07 Persistence | A book is created or edited, then the app is closed and reopened. | The saved state is still present. |
 | AC-08 Safe delete | The librarian initiates deletion and cancels the confirmation. | The book remains in the catalog. |
+| AC-09 Protected deletion (3.4) | The librarian confirms deletion of a book with an active or returned loan. | Show "Delete failed" and preserve the book and its history. |
 
 ## Agreed catalog rules
 
@@ -109,18 +107,16 @@ The catalog uses Title and Author as required fields; ISBN and Category are opti
 
 ## Sprint 1 traceability
 
-This matrix links each book-catalog requirement to its observable acceptance checks, implementation, and evidence. “Not covered by an automated check” identifies a gap; implementation code alone is not counted as a passed acceptance check.
+The [project matrix](traceability-matrix.md#books) links FR-01 through FR-05 and AC-01 through AC-09 to the implementation and tests.
 
-| Requirement | Acceptance checks | Implementation | Test evidence and coverage |
-|---|---|---|---|
-| FR-01 Create | AC-01, AC-02 | `src/library_management/app.py` (`BookForm._save`, `LibraryApplication._save_book`); `src/library_management/books.py` (`BookRepository.add_book`) | `tests/test_regression.py::test_full_workflow_persists_and_exports_after_restart` creates a book through the application save path, but this Tkinter regression test was skipped in the available runner. No dedicated automated check for blank book title/author was found. |
-| FR-02 Maintain | AC-03, AC-04, AC-08 | `src/library_management/app.py` (`_edit_book`, `_delete_book`, `ConfirmDeleteDialog`); `src/library_management/books.py` (`update_book`, `delete_book`) | `tests/test_regression.py::test_book_edit_search_and_delete` covers edit and confirmed delete; the Tkinter test was skipped in the available runner. AC-08 cancellation has no automated check in the repository. |
-| FR-03 Search | AC-05, AC-06 | `src/library_management/app.py` (`_search`, `_load_books`, `_clear_search`); `src/library_management/books.py` (`list_books`) | `tests/test_regression.py::test_book_edit_search_and_delete` covers a matching search; the Tkinter test was skipped in the available runner. No explicit automated no-match check for books was found. |
-| FR-04 Persist | AC-07 | `src/library_management/database.py` (`initialize_database`, `connection_scope`); `src/library_management/books.py` | `tests/test_regression.py::test_full_workflow_persists_and_exports_after_restart` closes and reopens the app and checks saved book data; the Tkinter test was skipped in the available runner. |
-| FR-05 Feedback | AC-01, AC-02, AC-04, AC-06, AC-08 | `src/library_management/app.py` (`BookForm._save`, `_load_books`, `_set_status`, `_delete_book`) | Relevant GUI outcomes overlap with `test_book_edit_search_and_delete`, which was skipped. Invalid-input, no-match, and cancel feedback have no dedicated automated checks. |
+| Requirement | Checks | Observable outcome |
+|---|---|---|
+| FR-01 Create | AC-01, AC-02 | A valid book appears. Invalid input keeps the form open. |
+| FR-02 Maintain | AC-03, AC-04, AC-08, AC-09 | Edits preserve identity. Only confirmed, unreferenced books can be removed. |
+| FR-03 Search | AC-05, AC-06 | A search displays matching rows or a clear empty state. |
+| FR-04 Persist | AC-07 | Reopening the application restores saved records. |
+| FR-05 Feedback | AC-01, AC-02, AC-04, AC-06, AC-08, AC-09 | The interface reflects the outcome of a save, search or deletion. |
 
-### Verification status
+### Verification history
 
-The latest existing suite run discovered 32 tests: 21 passed and 11 Tkinter regression tests were skipped because the bundled Python could not locate a usable Tcl `init.tcl`. The skipped checks include book edit/search/delete and app-restart persistence. The passing tests therefore do not establish that all eight UI acceptance checks passed.
-
-Automated coverage gaps identified by this trace are AC-02 (invalid required book fields), AC-06 (no matching books), and AC-08 (cancel delete). Run the skipped GUI regression tests in a normal Windows Python/Tkinter environment and record manual results for acceptance checks without matching automated coverage before reporting full UI acceptance.
+The earlier bundled Python run passed 21 tests and skipped 11 Tkinter tests because it could not locate Tcl. At that point AC-02, AC-06 and AC-08 lacked dedicated tests. The Windows follow-up added those three cases and passed all 35 tests without skips. Blocking dialogs are mocked. Visual presentation and manual interaction still need a walkthrough.

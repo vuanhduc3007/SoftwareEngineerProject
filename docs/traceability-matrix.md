@@ -1,0 +1,80 @@
+# Requirements traceability matrix
+
+## Verification record
+
+On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTHONPATH set to src. The follow-up on main at 58270ef plus the three added catalog checks ran **35 tests, 35 passed, 0 skipped**. The tests use temporary databases. Tkinter tests replace blocking dialogs, so they do not verify layout or a full manual demonstration.
+
+## [Books](specs/001-book-management.md)
+
+[Book repository](../src/library_management/books.py) and [application](../src/library_management/app.py) · [Regression tests](../tests/test_regression.py)
+
+| Criteria | Implementation | Automated evidence |
+|---|---|---|
+| FR-01, AC-01 | _save_book | test_full_workflow_persists_and_exports_after_restart |
+| FR-01, FR-05, AC-02 | BookForm._save | test_book_required_fields |
+| FR-02, AC-03, AC-04 | update_book, _delete_book | test_book_edit_search_and_delete |
+| FR-03, AC-05 | list_books | test_book_edit_search_and_delete covers category. Check all four fields separately. |
+| FR-03, FR-05, AC-06 | _load_books | test_book_search_without_matches |
+| FR-04, AC-07 | connection_scope | test_full_workflow_persists_and_exports_after_restart |
+| FR-02, AC-08 | _delete_book | test_cancel_book_deletion |
+| FR-02, FR-05, AC-09 | _delete_book | test_book_with_loan_history_shows_error_when_deleted and test_returned_book_history_survives_delete |
+
+## [Members](specs/002-member-management.md)
+
+[Member repository](../src/library_management/members.py) · [Member tests](../tests/test_members.py) and [regression tests](../tests/test_regression.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| MC-01, MC-03 | add_member | test_add_member_trims_and_persists_values and test_add_member_allows_blank_optional_contact_values |
+| MC-02 | _clean_details | test_add_member_rejects_missing_or_blank_name |
+| ME-01 | update_member | test_update_member_trims_and_persists_values_without_duplicate |
+| ME-02 | _clean_details | test_update_member_rejects_blank_name_without_changing_record |
+| ME-03 | update_member | test_update_member_returns_false_for_missing_id_without_creating_record |
+| MS-01 | search_members | test_search_members_by_integer_or_string_id_returns_member_details |
+| MS-02 | search_members | test_search_members_by_partial_name_case_insensitively passes for its fixture. Searching “đức” for “Đức” returned zero in the separate Windows probe. |
+| MS-03, MS-04 | search_members | test_search_members_returns_empty_for_blank_or_unmatched_query and test_search_members_treats_like_wildcards_as_literal_text |
+| MD-01 | delete_member | test_member_with_loan_history_cannot_be_deleted covers loans. Also try a new reader with no loans and verify its member remains. |
+| MD-02 | delete_member | Manual check pending. Delete a disposable unlinked member and search by its ID. Expect no match. |
+
+## [Loans](specs/003-loan-management.md)
+
+[Loan repository](../src/library_management/loans.py) · [Loan tests](../tests/test_loans.py) · [Regression tests](../tests/test_regression.py) · [Report tests](../tests/test_reports.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| CO-01 | checkout_book | test_checkout_creates_active_loan_and_book_is_unavailable |
+| CO-02, CO-03, CO-04 | checkout_book | test_checkout_rejects_missing_member_book_and_duplicate_active_loan and test_unavailable_book_cannot_be_checked_out_again |
+| CO-05 | _normalize_date, checkout_book | test_checkout_rejects_missing_invalid_and_past_due_dates. The separate Python 3.15 probe accepted 20300102. |
+| RT-01, RT-02, RT-03 | return_loan, return_book | test_return_updates_loan_and_makes_book_available_once and test_return_book_uses_active_loan |
+| LH-01, LH-02, LH-03, LH-04 | list_loans, loan_status | test_history_includes_status_and_filters, test_edited_names_appear_in_loan_history and test_dashboard_and_report_match_saved_records cover filters, statuses and sample ordering. |
+
+## [Reports](specs/004-dashboard-reports.md) and [CSV](specs/005-csv-export.md)
+
+[Reports](../src/library_management/reports.py) · [Export](../src/library_management/exports.py) · [Report tests](../tests/test_reports.py) · [CSV tests](../tests/test_exports.py) · [Regression tests](../tests/test_regression.py)
+
+| Criteria | Implementation | Evidence |
+|---|---|---|
+| RP-01 | dashboard_counts | test_empty_dashboard_and_report |
+| RP-02 | loan_report, dashboard_counts | test_dashboard_and_report_match_saved_records |
+| RP-03 | LoanWindow._refresh_history | test_reports_match_saved_records_and_export |
+| CSV-01 | export_loan_history | test_export_writes_expected_fields_for_each_status |
+| CSV-02 | export_loan_history | test_export_preserves_vietnamese_text_commas_quotes_and_newlines and [Excel check](test-3.3.md) |
+| CSV-03 | LoanWindow._export_csv | test_export_handles_empty_history_cancel_and_unwritable_file |
+| CSV-04 | export_loan_history | test_export_replaces_an_existing_file |
+
+## [Accounts](specs/006-authentication.md) and [permissions](specs/007-role-based-access.md)
+
+[Accounts](../src/library_management/accounts.py) · [Forms](../src/library_management/signin.py) · [Application](../src/library_management/app.py) · [Regression tests](../tests/test_regression.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| AUTH-01, RB-01 | Accounts.register, _new_admin | test_admin_registration_and_invalid_credentials covers a second admin. Check first-launch setup on an empty test profile. |
+| AUTH-02, AUTH-04 | AccountForm.submit, Accounts.login | test_reader_access_and_private_history covers registration, sign-out and re-login. Check a pre-existing contact email separately. |
+| AUTH-03 | Accounts.register, AccountForm.submit | test_admin_registration_and_invalid_credentials covers duplicate and invalid email. Manually exercise name length, short passwords and confirmation mismatch. |
+| RB-02, RB-05 | Accounts.require | test_reader_access_and_private_history checks restricted callbacks and signed-out borrowing. |
+| RB-03, RB-04 | _borrow, _my_loans | test_reader_access_and_private_history checks ownership and isolation. Verify cancellation and the exact reader due date manually. |
+
+## Documentation
+
+[WBS 3.5](specs/sprint-3-wbs-3.5.md) maps UG-01–UG-07 and DM-01–DM-05 to the [user guide](user-guide.md) and [demo](demo-guide.md). The Windows test run validates the exercised application behavior. Timing and clarity need a human rehearsal.
+

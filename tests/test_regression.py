@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from library_management.app import LibraryApplication, LoanWindow, MemberWindow
+from library_management.app import BookForm, LibraryApplication, LoanWindow, MemberWindow
 
 
 class ApplicationRegressionTests(unittest.TestCase):
@@ -186,6 +186,41 @@ class ApplicationRegressionTests(unittest.TestCase):
             [(due, today, "Returned"), (due, "", "Active")],
         )
         self.assertIn("Exported 2 loan(s)", loans.status_var.get())
+
+    def test_book_required_fields(self):
+        """AC-02: the form must stay open and show the invalid field."""
+        form = BookForm(self.app, self.app._save_book)
+        for title, author, field in (("  ", "An", "Title"), ("Book", "", "Author")):
+            with self.subTest(field=field):
+                self.messagebox.reset_mock()
+                form.title_var.set(title)
+                form.author_var.set(author)
+                form._save()
+                self.messagebox.showerror.assert_called_once()
+                self.assertIn(field, self.messagebox.showerror.call_args.args[1])
+                self.assertTrue(form.winfo_exists())
+                self.assertEqual(self.app.repository.list_books(), [])
+
+    def test_book_search_without_matches(self):
+        """AC-06: no stale rows after a failed search."""
+        book_id = self.add_book()
+        self.app._has_placeholder = False
+        self.app.search_var.set("absent-title")
+        self.app._search()
+        self.assertEqual(self.rows(self.app.book_table), [])
+        self.assertEqual(self.app.empty_label.cget("text"), "No books found.")
+        self.app._clear_search()
+        self.assertEqual(self.app._book_ids, [book_id])
+
+    def test_cancel_book_deletion(self):
+        """AC-08: declining confirmation leaves the catalog unchanged."""
+        book_id = self.add_book()
+        self.select_book(book_id)
+        self.ConfirmDeleteDialog.return_value.confirmed = False
+        self.app._delete_book()
+        self.ConfirmDeleteDialog.assert_called_once()
+        self.assertEqual(self.app._book_ids, [book_id])
+        self.assertIsNotNone(self.app.repository.get_book(book_id))
 
     def test_book_edit_search_and_delete(self):
         first_id = self.add_book("Clean Code")

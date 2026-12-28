@@ -50,3 +50,7 @@ The user guide is written in Vietnamese and retains the application's English co
 ## Verification record
 
 Documentation acceptance was reviewed against each criterion above and the current UI/code labels. The existing unittest suite was run with the bundled Python: **32 tests discovered, 21 passed, 11 skipped**. The 11 `ApplicationRegressionTests` were skipped because this runner cannot locate a usable Tcl `init.tcl`, so they did not exercise the Tkinter GUI. Repository, loan, report, and CSV tests that did not require Tkinter passed. The suite is evidence for underlying behavior; it does not prove that a human followed the guide in a live GUI. Complete the skipped GUI checks on a normal Windows Python installation before claiming the interface regression suite passed.
+
+### Windows follow-up
+
+The [follow-up verification](../traceability-matrix.md) completed the previously skipped Tkinter coverage. All 35 tests passed, including the three additional catalog checks. This result covers automated behavior only. The timed demonstration still requires a rehearsal.

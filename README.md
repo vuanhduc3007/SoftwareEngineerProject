@@ -39,3 +39,12 @@ py -m unittest discover -s tests
 
 See [acceptance checks](docs/requirements-and-acceptance.md) and [regression results](docs/test-3.3.md).
 The [WBS 3.5 documentation spec](docs/specs/sprint-3-wbs-3.5.md), [user guide](docs/user-guide.md), and [final demo flow](docs/demo-guide.md) define and cover the current app workflows and presentation setup.
+
+## Engineering documentation
+
+Start with the [traceability matrix](docs/traceability-matrix.md) to follow a requirement to its feature specification, implementation, tests and remaining checks.
+
+- [Application architecture](docs/architecture.md) and [SQLite schema](docs/database-design.md)
+- [Sprint 1 review](docs/sprint-1-review.md), [Sprint 2 review](docs/sprint-2-review.md) and [Sprint 3 review](docs/sprint-3-review.md)
+
+For a behavior change, update the relevant scenario in docs/specs first, agree on the expected result, then link the code and test evidence in the matrix. Record skipped checks separately.

@@ -1,0 +1,36 @@
+# Desktop architecture
+
+The application runs as one process per launch and uses the current Windows profile.
+
+```mermaid
+flowchart TD
+    Start[".pyw launcher or Python module"] --> UI["app.py · Tkinter"]
+    UI --> Form["signin.py · account forms"]
+    Form --> Auth["accounts.py · registration and session"]
+    UI --> Auth
+    UI --> Catalog["books.py and members.py"]
+    UI --> Loans["loans.py · circulation"]
+    UI --> Reports["reports.py · counts and rows"]
+    UI --> Export["exports.py · CSV"]
+    Reports --> Loans
+    Export --> Loans
+    Export --> File["Selected CSV file"]
+    Auth --> DB["database.py · SQLite"]
+    Catalog --> DB
+    Loans --> DB
+    Reports --> DB
+```
+
+## Control flow
+
+1. The launcher loads the package from src. LibraryApplication initializes the repositories and selects first-admin setup or sign-in.
+2. Successful login stores the account in memory. The main window selects controls by role. Management callbacks check the role again. Sign-out clears the session and destroys open windows.
+3. Reader checkout takes the member ID from the session. Admin checkout takes IDs and the date from the form. Both call LoanRepository.checkout_book. It acquires a write transaction before checking availability.
+4. A return updates only an open loan. Reports derive status from dates. Refresh queries the database again. Export reads the complete history independently of screen order.
+
+## Failure boundaries
+
+Invalid inputs leave the form available for correction. SQLite restricts deletion of referenced records. The UI reports protected book deletions, and the member repository translates constraint errors into validation errors. CSV write errors do not change circulation records.
+
+The database is local to a Windows profile. There is no API, server or cross-device synchronization. The application role controls do not protect a database file from direct access. See [schema and storage](database-design.md) and [verification](traceability-matrix.md).
+
