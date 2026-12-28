@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sqlite3
 import struct
 import tkinter as tk
 import zlib
@@ -11,6 +12,8 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
+from .accounts import Accounts
+from .signin import AccountForm
 from .books import Book, BookRepository
 from .database import default_database_path
 from .exports import export_loan_history
@@ -945,6 +948,32 @@ class LibraryApplication(tk.Tk):
         self._has_placeholder = False
 
         self._configure_styles()
+        self.accounts = Accounts(self.database_path)
+        self._show_form("login" if self.accounts.has_admin() else "setup")
+
+    def _clear_screen(self):
+        for widget in self.winfo_children():
+            widget.destroy()
+
+    def _show_form(self, mode):
+        self.accounts.logout()
+        self._clear_screen()
+        self.configure(bg=COLOR_PRIMARY_LIGHT)
+        self.form = AccountForm(self, self, mode)
+        self.form.place(relx=0.5, rely=0.5, anchor="center")
+
+    def _new_admin(self):
+        self.accounts.require("admin")
+        dialog = tk.Toplevel(self)
+        dialog.title("Add administrator")
+        dialog.transient(self)
+        AccountForm(dialog, self, "admin").pack()
+        dialog.grab_set()
+
+    def _login(self, email, password):
+        self.accounts.login(email, password)
+        self._clear_screen()
+        self.configure(bg=COLOR_BG)
         self._build_widgets()
         self._set_placeholder()
         self._load_books()
@@ -989,14 +1018,20 @@ class LibraryApplication(tk.Tk):
 
         header = tk.Frame(self, bg=COLOR_PRIMARY, height=64)
         header.grid(row=0, column=0, sticky="ew")
-        header.grid_propagate(False)
+        header.pack_propagate(False)
+        account = self.accounts.current
+        admin = account.role == "admin"
+        ttk.Button(header, text="Sign out", command=lambda: self._show_form("login")).pack(
+            side="right", padx=18)
+        tk.Label(header, text=f"{account.role.title()}  |  {account.name[:22]}",
+                 bg=COLOR_PRIMARY, fg="white", font=("Segoe UI", 10)).pack(side="right")
         tk.Label(
             header,
             text="Library Management System",
             bg=COLOR_PRIMARY,
             fg="white",
             font=("Segoe UI", 18, "bold"),
-        ).pack(anchor="w", padx=24, pady=15)
+        ).pack(side="left", padx=24)
 
         content = tk.Frame(self, bg=COLOR_BG, padx=24, pady=20)
         content.grid(row=1, column=0, sticky="nsew")
@@ -1009,21 +1044,28 @@ class LibraryApplication(tk.Tk):
         RoundedButton(navigation, text="Books", variant="primary", padx=18, pady=7).pack(
             side="left", padx=(0, 10)
         )
-        RoundedButton(
-            navigation,
-            text="Checkout",
-            command=self._open_loans,
-            variant="secondary",
-            padx=18,
-            pady=7,
-        ).pack(side="left", padx=(0, 10))
-        RoundedButton(
-            navigation, text="Members", command=self._open_members,
-            variant="secondary", padx=14, pady=7,
-        ).pack(side="left", padx=(0, 10))
-        RoundedButton(
-            navigation, text="Reports", command=self._open_reports, variant="secondary", padx=14, pady=7,
-        ).pack(side="left", padx=(0, 10))
+        if admin:
+            RoundedButton(
+                navigation,
+                text="Checkout",
+                command=self._open_loans,
+                variant="secondary",
+                padx=18,
+                pady=7,
+            ).pack(side="left", padx=(0, 10))
+            RoundedButton(
+                navigation, text="Members", command=self._open_members,
+                variant="secondary", padx=14, pady=7,
+            ).pack(side="left", padx=(0, 10))
+            RoundedButton(
+                navigation, text="Reports", command=self._open_reports, variant="secondary", padx=14, pady=7,
+            ).pack(side="left", padx=(0, 10))
+
+            RoundedButton(navigation, text="Add admin", command=self._new_admin,
+                          variant="secondary", padx=14, pady=7).pack(side="left")
+        else:
+            RoundedButton(navigation, text="My loans", command=self._my_loans,
+                          variant="secondary", padx=18, pady=7).pack(side="left")
 
         search_frame = tk.Frame(content, bg=COLOR_BG)
         search_frame.grid(row=1, column=0, sticky="ew", pady=(0, 16))
@@ -1058,6 +1100,8 @@ class LibraryApplication(tk.Tk):
         table_border.rowconfigure(0, weight=1)
 
         columns = ("id", "title", "author", "isbn", "category")
+        if not admin:
+            columns = ("id", "title", "author", "category", "availability")
         self.book_table = ttk.Treeview(
             table_border,
             columns=columns,
@@ -1073,6 +1117,8 @@ class LibraryApplication(tk.Tk):
             "category": "Category",
         }
         widths = {"id": 65, "title": 270, "author": 220, "isbn": 165, "category": 170}
+        headings["availability"] = "Availability"
+        widths["availability"] = 120
         for column in columns:
             self.book_table.heading(column, text=headings[column], anchor="w")
             self.book_table.column(column, width=widths[column], anchor="w")
@@ -1083,7 +1129,8 @@ class LibraryApplication(tk.Tk):
         )
         scrollbar.grid(row=0, column=1, sticky="ns")
         self.book_table.configure(yscrollcommand=scrollbar.set)
-        self.book_table.bind("<Double-1>", self._on_table_double_click)
+        if admin:
+            self.book_table.bind("<Double-1>", self._on_table_double_click)
 
         self.empty_label = tk.Label(
             content,
@@ -1098,17 +1145,24 @@ class LibraryApplication(tk.Tk):
         actions = tk.Frame(content, bg=COLOR_BG)
         actions.grid(row=4, column=0, sticky="w", pady=(14, 0))
 
-        RoundedButton(
-            actions, text="Add", command=self._add_book, variant="primary", padx=20, pady=7
-        ).pack(side="left", padx=(0, 10))
+        if admin:
+            RoundedButton(
+                actions, text="Add", command=self._add_book, variant="primary", padx=20, pady=7
+            ).pack(side="left", padx=(0, 10))
 
-        RoundedButton(
-            actions, text="Edit", command=self._edit_book, variant="secondary", padx=20, pady=7
-        ).pack(side="left", padx=(0, 10))
+            RoundedButton(
+                actions, text="Edit", command=self._edit_book, variant="secondary", padx=20, pady=7
+            ).pack(side="left", padx=(0, 10))
 
-        RoundedButton(
-            actions, text="Delete", command=self._delete_book, variant="danger", padx=18, pady=7
-        ).pack(side="left")
+            RoundedButton(
+                actions, text="Delete", command=self._delete_book, variant="danger", padx=18, pady=7
+            ).pack(side="left")
+
+        else:
+            RoundedButton(actions, text="Borrow book", command=self._borrow,
+                          variant="primary", padx=20, pady=7).pack(side="left")
+            tk.Label(actions, text="14-day loan  /  Return at the library desk",
+                     bg=COLOR_BG, fg=COLOR_MUTED).pack(side="left", padx=16)
 
         status_bar = tk.Frame(self, bg=COLOR_SURFACE, height=36)
         status_bar.grid(row=2, column=0, sticky="ew")
@@ -1122,13 +1176,59 @@ class LibraryApplication(tk.Tk):
             anchor="w",
         ).pack(fill="both", expand=True, padx=24, pady=8)
 
+    def _borrow(self):
+        reader = self.accounts.require("reader")
+        book = self._selected_book()
+        if not book:
+            return
+        due = date.today() + timedelta(days=14)
+        if not messagebox.askyesno("Borrow book", f"Borrow {book.title}?\nDue {due}", parent=self):
+            return
+        try:
+            self.loan_repository.checkout_book(book.id, reader.member_id, due)
+        except ValueError as error:
+            self._search()
+            messagebox.showerror("Borrow failed", str(error), parent=self)
+            return
+        self._search()
+        self._set_status(f"Borrowed {book.title}. Due {due}.")
+
+    def _my_loans(self):
+        reader = self.accounts.require("reader")
+        window = tk.Toplevel(self)
+        window.title("My loans")
+        window.geometry("820x420")
+        window.configure(bg=COLOR_BG)
+        tk.Label(window, text="My loans", bg=COLOR_PRIMARY, fg="white",
+                 font=("Segoe UI", 16, "bold"), anchor="w", padx=20, pady=12).pack(fill="x")
+        columns = ("Book", "Borrowed", "Due", "Returned", "Status")
+        table = ttk.Treeview(window, columns=columns, show="headings", style="Catalog.Treeview")
+        for column in columns:
+            table.heading(column, text=column, anchor="w")
+            table.column(column, width=260 if column == "Book" else 115)
+        scroll = ttk.Scrollbar(window, command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        table.pack(fill="both", expand=True)
+        loans = self.loan_repository.list_loans(member_id=reader.member_id)
+        for loan in loans:
+            table.insert("", "end", values=(loan["book_title"], loan["checkout_date"],
+                         loan["due_date"], loan["return_date"] or "-", self.loan_repository.loan_status(loan)))
+        if not loans:
+            tk.Label(window, text="No loans yet.", bg=COLOR_BG).pack(pady=12)
+        window.transient(self)
+        window.grab_set()
+
     def _open_members(self) -> None:
+        self.accounts.require("admin")
         MemberWindow(self, self.member_repository)
 
     def _open_reports(self) -> None:
+        self.accounts.require("admin")
         LoanWindow(self, self.database_path, reports=True)
 
     def _open_loans(self) -> None:
+        self.accounts.require("admin")
         LoanWindow(self, self.database_path)
 
     def _set_placeholder(self) -> None:
@@ -1156,16 +1256,25 @@ class LibraryApplication(tk.Tk):
         self.status_var.set(f"Status: {message}")
 
     def _load_books(self, search: str = "") -> None:
+        account = self.accounts.current
+        if account is None:
+            raise PermissionError("Sign in first.")
+        reader = account.role == "reader"
+        unavailable = self.loan_repository.borrowed_book_ids() if reader else set()
         books = self.repository.list_books(search)
         for item in self.book_table.get_children():
             self.book_table.delete(item)
         self._book_ids = []
         for book in books:
             self._book_ids.append(book.id)
+            values = (book.id, book.title, book.author, book.isbn, book.category)
+            if reader:
+                availability = "On loan" if book.id in unavailable else "Available"
+                values = (book.id, book.title, book.author, book.category, availability)
             self.book_table.insert(
                 "",
                 "end",
-                values=(book.id, book.title, book.author, book.isbn, book.category),
+                values=values,
             )
         if books:
             self.empty_label.configure(text="")
@@ -1195,6 +1304,7 @@ class LibraryApplication(tk.Tk):
         return self.repository.get_book(self._book_ids[item_index])
 
     def _add_book(self) -> None:
+        self.accounts.require("admin")
         BookForm(self, self._save_book)
 
     def _on_table_double_click(self, event: tk.Event) -> None:
@@ -1204,6 +1314,7 @@ class LibraryApplication(tk.Tk):
             self._edit_book()
 
     def _edit_book(self) -> None:
+        self.accounts.require("admin")
         book = self._selected_book()
         if book:
             BookForm(self, self._save_book, book)
@@ -1216,6 +1327,7 @@ class LibraryApplication(tk.Tk):
         isbn: str,
         category: str,
     ) -> None:
+        self.accounts.require("admin")
         if book_id is None:
             self.repository.add_book(title, author, isbn, category)
             self._load_books(self._get_search_query())
@@ -1227,6 +1339,7 @@ class LibraryApplication(tk.Tk):
             raise ValueError("The selected book no longer exists.")
 
     def _delete_book(self) -> None:
+        self.accounts.require("admin")
         book = self._selected_book()
         if not book:
             return
@@ -1234,7 +1347,12 @@ class LibraryApplication(tk.Tk):
         self.wait_window(dialog)
         if not dialog.confirmed:
             return
-        if self.repository.delete_book(book.id):
+        try:
+            deleted = self.repository.delete_book(book.id)
+        except sqlite3.IntegrityError:
+            messagebox.showerror("Delete failed", "This book has loan history and cannot be deleted.", parent=self)
+            return
+        if deleted:
             self._load_books(self._get_search_query())
             self._set_status("Book deleted successfully.")
         else:

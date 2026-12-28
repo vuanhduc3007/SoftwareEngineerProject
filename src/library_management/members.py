@@ -53,7 +53,7 @@ class MemberRepository:
             with connection_scope(self.database_path) as connection:
                 cursor = connection.execute("DELETE FROM members WHERE id = ?", (member_id,))
         except sqlite3.IntegrityError as error:
-            raise ValueError("This member has loan history and cannot be deleted.") from error
+            raise ValueError("This member has loan history or a linked account and cannot be deleted.") from error
         return cursor.rowcount > 0
 
     def list_members(self) -> list[sqlite3.Row]:
