@@ -4,7 +4,7 @@
 **Sprint:** 1 (Weeks 10–11)  
 **Owner:** Vũ Anh Đức (WBS 1.1)  
 **Task deliverable:** Feature list and simple acceptance checks  
-**Status:** Baseline prepared from the project plan; confirm open decisions with the group before treating them as agreed.
+**Status:** Agreed Sprint 1 baseline; reflected in the catalog implementation and sprint review.
 
 ## Product requirements
 
@@ -103,6 +103,6 @@ These are observable, implementation-independent checks for the Sprint 1 book ca
 | AC-07 Persistence | A book is created or edited, then the app is closed and reopened. | The saved state is still present. |
 | AC-08 Safe delete | The librarian initiates deletion and cancels the confirmation. | The book remains in the catalog. |
 
-## Open decisions for group confirmation
+## Agreed catalog rules
 
-The supplied plan does not define the book fields, which fields are required, whether ISBN must be unique, or which fields search covers. Agree these before database/UI implementation. A reasonable starting proposal is title and author as required fields, with ISBN and category optional; search title, author, ISBN, and category without case sensitivity. This proposal is not yet a group decision.
+The catalog uses Title and Author as required fields; ISBN and Category are optional. Search covers all four fields without case sensitivity. These rules match the Sprint 1 UI sketch and implemented catalog. The Sprint 1 scope does not define ISBN uniqueness.
