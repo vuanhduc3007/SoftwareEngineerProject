@@ -2,44 +2,7 @@
 
 Retrospective schema reference. [database.py](../src/library_management/database.py) defines the tables, indexes and connection settings. The Windows default is `%LOCALAPPDATA%\LibraryManagementSystem\library.db`. The fallback is `~/.library_management/library.db`.
 
-```mermaid
-erDiagram
-    BOOKS ||--o{ LOANS : identifies
-    MEMBERS ||--o{ LOANS : borrows
-    MEMBERS o|--o| ACCOUNTS : links
-    BOOKS {
-        INTEGER id PK
-        TEXT title
-        TEXT author
-        TEXT isbn
-        TEXT category
-        TEXT created_at
-        TEXT updated_at
-    }
-    MEMBERS {
-        INTEGER id PK
-        TEXT name
-        TEXT email
-        TEXT phone
-        TEXT created_at
-    }
-    ACCOUNTS {
-        TEXT email PK
-        TEXT name
-        BLOB salt
-        BLOB digest
-        TEXT role
-        INTEGER member_id FK,UK
-    }
-    LOANS {
-        INTEGER id PK
-        INTEGER book_id FK
-        INTEGER member_id FK
-        TEXT checkout_date
-        TEXT due_date
-        TEXT return_date
-    }
-```
+See the standalone [ERD](erd.md) for entities, keys, cardinalities and relationship rules.
 
 | Rule | Enforcement |
 |---|---|
