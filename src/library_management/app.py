@@ -9,10 +9,11 @@ import zlib
 from datetime import date, timedelta
 from pathlib import Path
 from tkinter import font as tkfont
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .books import Book, BookRepository
 from .database import default_database_path
+from .exports import export_loan_history
 from .loans import LoanRepository
 from .members import MemberRepository
 
@@ -717,6 +718,14 @@ class LoanWindow(tk.Toplevel):
             fg=COLOR_TEXT,
             font=("Segoe UI", 12, "bold"),
         ).pack(side="left")
+        RoundedButton(
+            history_header,
+            text="Export CSV",
+            command=self._export_csv,
+            variant="secondary",
+            padx=16,
+            pady=7,
+        ).pack(side="left", padx=(16, 0))
 
         return_frame = tk.Frame(history_header, bg=COLOR_BG)
         return_frame.pack(side="right")
@@ -844,6 +853,37 @@ class LoanWindow(tk.Toplevel):
 
         self._refresh_history()
         self._set_status("Book returned successfully.")
+
+    def _export_csv(self) -> None:
+        if not self.loan_repository.list_loans():
+            messagebox.showinfo(
+                "Nothing to export", "There is no loan history to export.", parent=self
+            )
+            return
+
+        destination = filedialog.asksaveasfilename(
+            parent=self,
+            title="Export loan history",
+            initialfile=f"loan-history-{date.today().isoformat()}.csv",
+            defaultextension=".csv",
+            filetypes=(("CSV files", "*.csv"), ("All files", "*.*")),
+        )
+        if not destination:
+            return
+
+        try:
+            count = export_loan_history(self.loan_repository, destination)
+        except OSError as error:
+            messagebox.showerror(
+                "Export failed",
+                "The file could not be saved. If it is open in another program, "
+                f"close it and try again.\n\n{error}",
+                parent=self,
+            )
+            return
+
+        self._refresh_history()
+        self._set_status(f"Exported {count} loan(s) to {Path(destination).name}.")
 
     def _refresh_history(self) -> None:
         for item in self.loan_table.get_children():
