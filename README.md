@@ -38,4 +38,4 @@ py -m unittest discover -s tests
 ```
 
 See [acceptance checks](docs/requirements-and-acceptance.md) and [regression results](docs/test-3.3.md).
-The [user guide](docs/user-guide.md) and [final demo flow](docs/demo-guide.md) cover the current app workflows and presentation setup.
+The [WBS 3.5 documentation spec](docs/specs/sprint-3-wbs-3.5.md), [user guide](docs/user-guide.md), and [final demo flow](docs/demo-guide.md) define and cover the current app workflows and presentation setup.

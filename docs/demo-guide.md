@@ -2,6 +2,8 @@
 
 **Sprint 3 · WBS 3.5 · Phụ trách: Vũ Anh Đức**
 
+Kịch bản này đáp ứng các yêu cầu DM-01–DM-05 trong [specification WBS 3.5](specs/sprint-3-wbs-3.5.md).
+
 ## Mục tiêu
 
 Trình bày một luồng thư viện hoàn chỉnh: quản lý catalog và thành viên, checkout/trả sách, xem dashboard và xuất lịch sử ra CSV.

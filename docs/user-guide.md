@@ -2,6 +2,8 @@
 
 **Sprint 3 · WBS 3.5 · Phụ trách: Vũ Anh Đức**
 
+Tài liệu này đáp ứng các yêu cầu UG-01–UG-07 trong [specification WBS 3.5](specs/sprint-3-wbs-3.5.md).
+
 ## 1. Khởi chạy
 
 Trên Windows, mở `Library Management System.pyw` bằng cách nhấp đúp. Nếu máy chưa liên kết file `.pyw` với Python, mở PowerShell tại thư mục dự án và chạy:
@@ -16,8 +18,9 @@ py -m library_management.app
 ## 2. Tài khoản và quyền
 
 - **Lần chạy đầu:** chọn **Set up the first admin**, nhập họ tên, email và mật khẩu từ 8 ký tự trở lên, rồi tạo tài khoản quản trị đầu tiên.
+- **Tạo thêm admin:** khi đã đăng nhập bằng admin, chọn **Add admin**, nhập họ tên, email, mật khẩu từ 8 ký tự trở lên và xác nhận mật khẩu.
 - **Admin:** có các mục **Books**, **Checkout**, **Members**, **Reports**, **Add admin**. Admin quản lý catalog, thành viên và giao dịch tại quầy.
-- **Reader:** chọn **Create reader account** ở màn hình đăng nhập. Mỗi lần đăng ký tạo một hồ sơ thành viên mới. Reader có thể tìm sách, mượn sách và xem **My loans**.
+- **Reader:** chọn **Create reader account** ở màn hình đăng nhập; nhập họ tên, email, mật khẩu từ 8 ký tự trở lên và xác nhận mật khẩu. Mỗi lần đăng ký tạo một hồ sơ thành viên mới. Reader có thể tìm sách, mượn sách và xem **My loans**.
 - **Sign out:** đăng xuất để đổi tài khoản.
 
 Email là thông tin đăng nhập lưu trong máy; ứng dụng không gửi email xác minh. Liên hệ thành viên được chỉnh trong **Members** không đổi thông tin đăng nhập của reader.
