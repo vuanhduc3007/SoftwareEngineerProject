@@ -6,14 +6,14 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 ## [Books](specs/001-book-management.md)
 
-[Book repository](../src/library_management/books.py) and [application](../src/library_management/app.py) · [Regression tests](../tests/test_regression.py)
+[Book repository](../src/library_management/books.py) and [application](../src/library_management/app.py) · [Book search tests](../tests/test_books.py) · [Regression tests](../tests/test_regression.py)
 
 | Criteria | Implementation | Automated evidence |
 |---|---|---|
 | FR-01, AC-01 | _save_book | test_full_workflow_persists_and_exports_after_restart |
 | FR-01, FR-05, AC-02 | BookForm._save | test_book_required_fields |
 | FR-02, AC-03, AC-04 | update_book, _delete_book | test_book_edit_search_and_delete |
-| FR-03, AC-05 | list_books | test_book_edit_search_and_delete covers category. Check all four fields separately. |
+| FR-03, AC-05 | list_books | test_search_ignores_case_in_all_fields_including_vietnamese covers all four fields. test_book_edit_search_and_delete covers the search screen. |
 | FR-03, FR-05, AC-06 | _load_books | test_book_search_without_matches |
 | FR-04, AC-07 | connection_scope | test_full_workflow_persists_and_exports_after_restart |
 | FR-02, AC-08 | _delete_book | test_cancel_book_deletion |
@@ -25,13 +25,13 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 | Criteria | Implementation | Evidence and limits |
 |---|---|---|
-| MC-01, MC-03 | add_member | test_add_member_trims_and_persists_values and test_add_member_allows_blank_optional_contact_values |
+| MC-01, MC-03 | add_member | test_add_member_trims_and_persists_values and test_add_member_allows_blank_optional_contact_values. test_registered_reader_has_blank_phone covers reader sign-up. |
 | MC-02 | _clean_details | test_add_member_rejects_missing_or_blank_name |
 | ME-01 | update_member | test_update_member_trims_and_persists_values_without_duplicate |
 | ME-02 | _clean_details | test_update_member_rejects_blank_name_without_changing_record |
 | ME-03 | update_member | test_update_member_returns_false_for_missing_id_without_creating_record |
 | MS-01 | search_members | test_search_members_by_integer_or_string_id_returns_member_details |
-| MS-02 | search_members | test_search_members_by_partial_name_case_insensitively passes for its fixture. Searching “đức” for “Đức” returned zero in the separate Windows probe. |
+| MS-02 | search_members | test_search_members_by_partial_name_case_insensitively and test_search_members_ignores_case_of_vietnamese_letters |
 | MS-03, MS-04 | search_members | test_search_members_returns_empty_for_blank_or_unmatched_query and test_search_members_treats_like_wildcards_as_literal_text |
 | MD-01 | delete_member | test_member_with_loan_history_cannot_be_deleted covers loans. Also try a new reader with no loans and verify its member remains. |
 | MD-02 | delete_member | Manual check pending. Delete a disposable unlinked member and search by its ID. Expect no match. |
@@ -73,6 +73,30 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | AUTH-03 | Accounts.register, AccountForm.submit | test_admin_registration_and_invalid_credentials covers duplicate and invalid email. Manually exercise name length, short passwords and confirmation mismatch. |
 | RB-02, RB-05 | Accounts.require | test_reader_access_and_private_history checks restricted callbacks and signed-out borrowing. |
 | RB-03, RB-04 | _borrow, _my_loans | test_reader_access_and_private_history checks ownership and isolation. Verify cancellation and the exact reader due date manually. |
+
+## [Interface and sample data](specs/008-user-interface.md)
+
+[Theme](../src/library_management/theme.py) · [Widgets](../src/library_management/widgets.py) · [Dialogs](../src/library_management/dialogs.py) · [Input method](../src/library_management/ime.py) · [Application](../src/library_management/app.py) · [Sample data](../src/library_management/sample_data.py) · [Interface tests](../tests/test_interface.py) · [Sample data tests](../tests/test_sample_data.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| UI-01 | _build_sidebar | test_sidebar_matches_role |
+| UI-02 | _refresh_totals | test_totals_match_role |
+| UI-03 | DataChanged event, _refresh_totals | test_totals_follow_changes_in_other_windows |
+| UI-04 | StatCards, LoanWindow._refresh_history | test_reports_totals_are_separate_and_match_rows and test_reports_match_saved_records_and_export |
+| UI-05 | DataTable.STATUS_COLORS | test_status_is_text_with_supporting_color |
+| UI-06 | DataTable.set_rows | test_empty_message_appears_only_without_rows |
+| UI-07 | RoundedButton, NavItem | test_buttons_work_from_the_keyboard and test_return_on_cancel_does_not_delete |
+| UI-08 | theme colors | test_text_contrast |
+| UI-09 | fit_window, DataTable._fit_columns, enable_high_dpi | test_windows_fit_screen_and_show_every_column. Linux screenshots at 1366×768, at minimum size and at 150% showed no clipping. Sharpness on Windows needs a manual check. |
+| UI-10 | app.py, signin.py, dialogs.py, DataTable.STATUS_LABELS | test_windows_are_in_vietnamese, test_messages_are_in_vietnamese and test_message_dialogs |
+| UI-11 | configure_input | test_only_email_and_password_style_fields_take_exact_keys and test_focus_configures_the_input_method. Check the visible result with a Vietnamese keyboard on Windows. |
+| UI-12 | configure_input, RoundedEntry.exact_keys | Same tests and manual check as UI-11. |
+| SD-01 | add_sample_data | test_fills_empty_library_and_keeps_accounts |
+| SD-02 | add_sample_data | test_changes_nothing_when_a_book_or_member_exists |
+| SD-03 | BOOKS, MEMBERS | test_sample_records_are_placeholders_with_valid_isbns |
+
+The full suite ran 57 tests on Linux with Python 3.12, all passed. It has not yet run on Windows with the new interface.
 
 ## Documentation
 

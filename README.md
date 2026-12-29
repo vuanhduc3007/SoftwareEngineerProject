@@ -22,6 +22,8 @@ $env:PYTHONPATH = "src"
 py -m library_management.app
 ```
 
+The interface is in Vietnamese. The [glossary](docs/specs/008-user-interface.md#glossary) maps the English names used here and in the specifications to the labels on screen.
+
 On first launch, the library owner should create the first administrator before giving anyone else access. Use **Add admin** while signed in as an administrator to create additional administrators. Sign out to switch accounts.
 
 Readers choose **Create reader account** on the sign-in screen. Select an available book and click **Borrow book** to borrow it for 14 days. **My loans** shows only the signed-in reader's history. Staff record physical returns through **Checkout**.
@@ -29,6 +31,17 @@ Readers choose **Create reader account** on the sign-in screen. Select an availa
 Email is a local login identifier. No verification email is sent. Each reader registration creates a new member. Existing records are never automatically claimed by email. Editing contact details in Members does not change login credentials. Members linked to accounts and books or members with loan history cannot be deleted.
 
 Accounts, books and loans share the SQLite database under `%LOCALAPPDATA%\LibraryManagementSystem\library.db` for the current Windows profile. Roles restrict actions inside the application. Anyone with direct write access to this file can change the database. This is a local desktop project, with no shared server.
+
+## Sample data
+
+To fill an empty library with 20 books and 10 invented members for a demonstration:
+
+```powershell
+$env:PYTHONPATH = "src"
+py -m library_management.sample_data
+```
+
+The tool keeps existing accounts and changes nothing if the library already has a book or member. Click **Clear** in an open application to show the new books.
 
 ## Tests
 

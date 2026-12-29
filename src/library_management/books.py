@@ -4,7 +4,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from .database import connection_scope, initialize_database
+from .database import connection_scope, initialize_database, search_key
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,7 @@ class BookRepository:
     def _clean_required(value: str, field: str) -> str:
         cleaned = value.strip()
         if not cleaned:
-            raise ValueError(f"{field} is required.")
+            raise ValueError(f"Hãy nhập {field}.")
         return cleaned
 
     @classmethod
@@ -46,21 +46,18 @@ class BookRepository:
         term = search.strip()
         with connection_scope(self.database_path) as connection:
             if term:
-                escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace(
-                    "_", "\\_"
-                )
-                pattern = f"%{escaped_term}%"
+                key = search_key(term)
                 rows = connection.execute(
                     """
                     SELECT id, title, author, isbn, category
                     FROM books
-                    WHERE title LIKE ? ESCAPE '\\' COLLATE NOCASE
-                       OR author LIKE ? ESCAPE '\\' COLLATE NOCASE
-                       OR isbn LIKE ? ESCAPE '\\' COLLATE NOCASE
-                       OR category LIKE ? ESCAPE '\\' COLLATE NOCASE
+                    WHERE instr(search_key(title), ?)
+                       OR instr(search_key(author), ?)
+                       OR instr(search_key(isbn), ?)
+                       OR instr(search_key(category), ?)
                     ORDER BY id
                     """,
-                    (pattern, pattern, pattern, pattern),
+                    (key, key, key, key),
                 ).fetchall()
             else:
                 rows = connection.execute(
@@ -87,8 +84,8 @@ class BookRepository:
     def add_book(
         self, title: str, author: str, isbn: str = "", category: str = ""
     ) -> int:
-        cleaned_title = self._clean_required(title, "Title")
-        cleaned_author = self._clean_required(author, "Author")
+        cleaned_title = self._clean_required(title, "tên sách")
+        cleaned_author = self._clean_required(author, "tác giả")
         with connection_scope(self.database_path) as connection:
             cursor = connection.execute(
                 """
@@ -112,8 +109,8 @@ class BookRepository:
         isbn: str = "",
         category: str = "",
     ) -> bool:
-        cleaned_title = self._clean_required(title, "Title")
-        cleaned_author = self._clean_required(author, "Author")
+        cleaned_title = self._clean_required(title, "tên sách")
+        cleaned_author = self._clean_required(author, "tác giả")
         with connection_scope(self.database_path) as connection:
             cursor = connection.execute(
                 """

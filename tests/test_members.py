@@ -1,4 +1,5 @@
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -36,10 +37,10 @@ class MemberRepositoryTests(unittest.TestCase):
     def test_add_member_rejects_missing_or_blank_name(self):
         for name in ("", "   "):
             with self.subTest(name=name):
-                with self.assertRaisesRegex(ValueError, "Name is required"):
+                with self.assertRaisesRegex(ValueError, "Hãy nhập họ tên"):
                     self.repository.add_member(name)
 
-        with self.assertRaisesRegex(ValueError, "Name is required"):
+        with self.assertRaisesRegex(ValueError, "Hãy nhập họ tên"):
             self.repository.add_member(None)
         self.assertIsNone(self.repository.get_member(1))
 
@@ -68,7 +69,7 @@ class MemberRepositoryTests(unittest.TestCase):
 
         for name in (None, "", "   "):
             with self.subTest(name=name):
-                with self.assertRaisesRegex(ValueError, "Name is required"):
+                with self.assertRaisesRegex(ValueError, "Hãy nhập họ tên"):
                     self.repository.update_member(member_id, name)
 
         member = self.repository.get_member(member_id)
@@ -114,6 +115,15 @@ class MemberRepositoryTests(unittest.TestCase):
             [member["id"] for member in matches],
             [first_id, second_id, third_id],
         )
+
+    def test_search_members_ignores_case_of_vietnamese_letters(self):
+        member_id = self.repository.add_member("Vũ Anh Đức")
+        self.repository.add_member("Duc Tran")
+
+        for query in ("đức", "ĐỨC", "vũ anh", unicodedata.normalize("NFD", "đức")):
+            with self.subTest(query=query):
+                matches = self.repository.search_members(query)
+                self.assertEqual([member["id"] for member in matches], [member_id])
 
     def test_search_members_returns_empty_for_blank_or_unmatched_query(self):
         self.repository.add_member("Alex Smith")

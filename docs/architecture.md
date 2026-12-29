@@ -6,6 +6,10 @@ The application runs as one process per launch and uses the current Windows prof
 flowchart TD
     Start[".pyw launcher or Python module"] --> UI["app.py · Tkinter"]
     UI --> Form["signin.py · account forms"]
+    UI --> Look["theme.py, widgets.py and dialogs.py · shared look"]
+    Look --> Input["ime.py · Vietnamese typing on Windows"]
+    Form --> Look
+    Sample["sample_data.py · demo records"] --> Catalog
     Form --> Auth["accounts.py · registration and session"]
     UI --> Auth
     UI --> Catalog["books.py and members.py"]
@@ -26,7 +30,7 @@ flowchart TD
 1. The launcher loads the package from src. LibraryApplication initializes the repositories and selects first-admin setup or sign-in.
 2. Successful login stores the account in memory. The main window selects controls by role. Management callbacks check the role again. Sign-out clears the session and destroys open windows.
 3. Reader checkout takes the member ID from the session. Admin checkout takes IDs and the date from the form. Both call LoanRepository.checkout_book. It acquires a write transaction before checking availability.
-4. A return updates only an open loan. Reports derive status from dates. Refresh queries the database again. Export reads the complete history independently of screen order.
+4. A return updates only an open loan. Reports derive status from dates. Refresh queries the database again. Members and Checkout send a DataChanged event after a change, and the main window then recalculates its totals. Export reads the complete history independently of screen order.
 
 ## Failure boundaries
 

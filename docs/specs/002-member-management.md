@@ -18,7 +18,7 @@ As a librarian, I need to find the correct borrower even when names overlap.
 
 ## Boundaries and verification
 
-The Members screen lists all records when cleared. Contact email changes do not change sign-in credentials. MS-02 has a known Vietnamese case-matching gap. See the [individual scenarios](../requirements-and-acceptance.md).
+The Members screen lists all records when cleared. Contact email changes do not change sign-in credentials. Name search ignores case for Vietnamese letters. Accents remain significant, so “duc” does not match “Đức”. See the [individual scenarios](../requirements-and-acceptance.md).
 
 See the [test matrix](../traceability-matrix.md) for implementation and evidence.
 

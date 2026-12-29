@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -15,10 +16,23 @@ def default_database_path() -> Path:
     return Path.home() / ".library_management" / "library.db"
 
 
+def search_key(value: str | None) -> str | None:
+    """Fold text for case-insensitive search, including Vietnamese letters.
+
+    SQLite's LIKE and NOCASE only fold ASCII. Normalizing also matches composed
+    and decomposed forms of the same accented letter. Accents stay significant.
+    """
+    if value is None:
+        return None
+    folded = unicodedata.normalize("NFC", value).casefold()
+    return unicodedata.normalize("NFC", folded)
+
+
 def connect(database_path: str | Path) -> sqlite3.Connection:
     connection = sqlite3.connect(database_path)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.create_function("search_key", 1, search_key, deterministic=True)
     return connection
 
 

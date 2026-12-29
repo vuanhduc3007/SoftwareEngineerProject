@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-from .database import connection_scope, initialize_database
+from .database import connection_scope, initialize_database, search_key
 
 
 class MemberRepository:
@@ -53,7 +53,9 @@ class MemberRepository:
             with connection_scope(self.database_path) as connection:
                 cursor = connection.execute("DELETE FROM members WHERE id = ?", (member_id,))
         except sqlite3.IntegrityError as error:
-            raise ValueError("This member has loan history or a linked account and cannot be deleted.") from error
+            raise ValueError(
+                "Thành viên này có lịch sử mượn hoặc tài khoản liên kết nên không thể xóa."
+            ) from error
         return cursor.rowcount > 0
 
     def list_members(self) -> list[sqlite3.Row]:
@@ -89,19 +91,15 @@ class MemberRepository:
             member = self.get_member(int(term))
             return [member] if member is not None else []
 
-        escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace(
-            "_", "\\_"
-        )
-        pattern = f"%{escaped_term}%"
         with connection_scope(self.database_path) as connection:
             rows = connection.execute(
                 """
                 SELECT id, name, email, phone, created_at
                 FROM members
-                WHERE name LIKE ? ESCAPE '\\' COLLATE NOCASE
+                WHERE instr(search_key(name), ?)
                 ORDER BY id
                 """,
-                (pattern,),
+                (search_key(term),),
             ).fetchall()
         return rows
 
@@ -111,5 +109,5 @@ class MemberRepository:
     ) -> tuple[str, str, str]:
         cleaned_name = (name or "").strip()
         if not cleaned_name:
-            raise ValueError("Name is required.")
+            raise ValueError("Hãy nhập họ tên.")
         return cleaned_name, (email or "").strip(), (phone or "").strip()

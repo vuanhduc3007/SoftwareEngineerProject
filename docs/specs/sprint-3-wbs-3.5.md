@@ -9,7 +9,7 @@
 
 This specification defines what the WBS 3.5 documentation must let a first-time evaluator or operator do. It covers documenting the existing desktop application and preparing a repeatable final demonstration. It does not add application behavior or claim that documentation itself implements the listed workflows.
 
-The user guide is written in Vietnamese and retains the application's English control labels so a presenter can match the text to the UI. The demonstration flow is a timed admin workflow using runtime IDs and disposable demo records.
+The user guide is written in Vietnamese and uses the application's Vietnamese control labels so a presenter can match the text to the UI. This specification keeps the English names. The [glossary](008-user-interface.md#glossary) maps them. The demonstration flow is a timed admin workflow using runtime IDs and disposable demo records.
 
 ## Requirements
 

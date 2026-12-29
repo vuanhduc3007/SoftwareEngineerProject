@@ -20,12 +20,12 @@ class LoanRepository:
         if isinstance(value, date):
             return value.isoformat()
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{field} is required.")
+            raise ValueError(f"Hãy nhập {field}.")
         cleaned = value.strip()
         try:
             parsed = date.fromisoformat(cleaned)
         except ValueError as error:
-            raise ValueError(f"{field} must use YYYY-MM-DD format.") from error
+            raise ValueError(f"Ngày không hợp lệ. Nhập {field} theo dạng YYYY-MM-DD, ví dụ 2026-01-31.") from error
         return parsed.isoformat()
 
     def checkout_book(
@@ -35,10 +35,10 @@ class LoanRepository:
         due_date: date | datetime | str,
         checkout_date: date | datetime | str | None = None,
     ) -> int:
-        checkout = self._normalize_date(checkout_date or date.today(), "Checkout date")
-        due = self._normalize_date(due_date, "Due date")
+        checkout = self._normalize_date(checkout_date or date.today(), "ngày mượn")
+        due = self._normalize_date(due_date, "hạn trả")
         if due < checkout:
-            raise ValueError("Due date must be on or after the checkout date.")
+            raise ValueError("Hạn trả không được trước ngày mượn.")
 
         with connection_scope(self.database_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -46,13 +46,13 @@ class LoanRepository:
                 "SELECT id FROM books WHERE id = ?", (book_id,)
             ).fetchone()
             if book is None:
-                raise ValueError("Book is not found.")
+                raise ValueError("Không tìm thấy sách có mã này.")
 
             member = connection.execute(
                 "SELECT id FROM members WHERE id = ?", (member_id,)
             ).fetchone()
             if member is None:
-                raise ValueError("Member is not found.")
+                raise ValueError("Không tìm thấy thành viên có mã này.")
 
             active = connection.execute(
                 """
@@ -63,7 +63,7 @@ class LoanRepository:
                 (book_id,),
             ).fetchone()
             if active is not None:
-                raise ValueError("Book is currently unavailable.")
+                raise ValueError("Sách này đang được mượn.")
 
             cursor = connection.execute(
                 """
@@ -119,7 +119,7 @@ class LoanRepository:
         return active is None
 
     def return_loan(self, loan_id: int, return_date: date | datetime | str | None = None) -> bool:
-        returned = self._normalize_date(return_date or date.today(), "Return date")
+        returned = self._normalize_date(return_date or date.today(), "ngày trả")
         with connection_scope(self.database_path) as connection:
             loan = connection.execute(
                 """
@@ -132,7 +132,7 @@ class LoanRepository:
             if loan is None:
                 return False
             if returned < loan["checkout_date"]:
-                raise ValueError("Return date cannot be before the checkout date.")
+                raise ValueError("Ngày trả không được trước ngày mượn.")
             cursor = connection.execute(
                 """
                 UPDATE loans

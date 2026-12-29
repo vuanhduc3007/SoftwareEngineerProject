@@ -18,7 +18,7 @@ As a librarian, I need to locate and maintain a book without losing its circulat
 
 ## Boundaries and verification
 
-One book ID represents one lendable item. ISBN uniqueness is unspecified. The [catalog baseline](../requirements-and-acceptance.md) retains FR-01–FR-05. Check non-ASCII case matching separately.
+One book ID represents one lendable item. ISBN uniqueness is unspecified. The [catalog baseline](../requirements-and-acceptance.md) retains FR-01–FR-05. Search ignores case for Vietnamese letters. Accents remain significant.
 
 See the [test matrix](../traceability-matrix.md) for implementation and evidence.
 
