@@ -6,7 +6,8 @@ The application runs as one process per launch and uses the current Windows prof
 flowchart TD
     Start[".pyw launcher or Python module"] --> UI["app.py · Tkinter"]
     UI --> Form["signin.py · account forms"]
-    UI --> Look["theme.py and widgets.py · shared look"]
+    UI --> Look["theme.py, widgets.py and dialogs.py · shared look"]
+    Look --> Input["ime.py · Vietnamese typing on Windows"]
     Form --> Look
     Sample["sample_data.py · demo records"] --> Catalog
     Form --> Auth["accounts.py · registration and session"]

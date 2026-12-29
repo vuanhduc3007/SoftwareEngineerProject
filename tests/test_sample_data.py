@@ -37,7 +37,7 @@ class SampleDataTests(unittest.TestCase):
                     books.add_book("Existing", "Author")
                 else:
                     members.add_member("Existing")
-                with self.assertRaisesRegex(ValueError, "Nothing was added"):
+                with self.assertRaisesRegex(ValueError, "Không thêm dữ liệu nào"):
                     add_sample_data(path)
                 self.assertEqual(len(books.list_books()) + len(members.list_members()), 1)
 

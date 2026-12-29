@@ -9,6 +9,7 @@ import zlib
 from tkinter import font as tkfont
 from tkinter import ttk
 
+from .ime import configure_input
 from .theme import (
     COLOR_BG, COLOR_BORDER, COLOR_DANGER, COLOR_DANGER_HOVER, COLOR_MUTED,
     COLOR_PRIMARY, COLOR_PRIMARY_HOVER, COLOR_PRIMARY_LIGHT, COLOR_ROW_ALT,
@@ -126,13 +127,17 @@ class RoundedButton(tk.Canvas):
 
 
 class RoundedEntry(tk.Canvas):
+    """A text input. exact_keys suits emails and passwords: it turns Vietnamese typing off."""
+
     def __init__(self, parent: tk.Misc, textvariable: tk.StringVar | None = None,
-                 width: int = 240, show: str = "") -> None:
+                 width: int = 240, show: str = "",
+                 exact_keys: bool = False) -> None:
         height = dp(38)
         super().__init__(
             parent, width=dp(width), height=height, bg=parent.cget("bg"),
             highlightthickness=0, bd=0,
         )
+        self.exact_keys = exact_keys
         self._image: tk.PhotoImage | None = None
         self._border = COLOR_BORDER
         self.entry = tk.Entry(
@@ -144,8 +149,12 @@ class RoundedEntry(tk.Canvas):
         self._window = self.create_window(dp(12), height / 2, window=self.entry, anchor="w")
         self.bind("<Configure>", lambda event: self._redraw(event.width, event.height))
         self.bind("<Button-1>", lambda _event: self.entry.focus_set())
-        self.entry.bind("<FocusIn>", lambda _event: self._set_border(COLOR_PRIMARY), add="+")
+        self.entry.bind("<FocusIn>", self._on_focus, add="+")
         self.entry.bind("<FocusOut>", lambda _event: self._set_border(COLOR_BORDER), add="+")
+
+    def _on_focus(self, _event: tk.Event) -> None:
+        self._set_border(COLOR_PRIMARY)
+        configure_input(self.entry, exact_keys=self.exact_keys)
 
     def _set_border(self, color: str) -> None:
         self._border = color
@@ -192,32 +201,36 @@ class NavItem(tk.Label):
 
 
 class StatCards(tk.Frame):
-    """A row of labelled totals. Read or set a value through .values[label]."""
+    """A row of totals. Pass (key, label) pairs and read a total through .values[key]."""
 
-    def __init__(self, parent: tk.Misc, labels: tuple[str, ...], colors: dict[str, str]) -> None:
+    def __init__(self, parent: tk.Misc, cards: tuple[tuple[str, str], ...]) -> None:
         super().__init__(parent, bg=parent.cget("bg"))
-        self.values = {label: tk.StringVar(self, value="0") for label in labels}
-        for column, (label, value) in enumerate(self.values.items()):
+        self.values = {key: tk.StringVar(self, value="0") for key, _label in cards}
+        for column, (key, label) in enumerate(cards):
             self.columnconfigure(column, weight=1, uniform="cards")
             card = tk.Frame(self, bg=COLOR_BG, highlightthickness=1,
                             highlightbackground=COLOR_BORDER, highlightcolor=COLOR_BORDER, padx=dp(16), pady=dp(10))
             card.grid(row=0, column=column, sticky="ew",
-                      padx=(0, 0 if column == len(labels) - 1 else dp(12)))
+                      padx=(0, 0 if column == len(cards) - 1 else dp(12)))
             tk.Label(card, text=label, bg=COLOR_BG, fg=COLOR_MUTED, font=FONT_SMALL).pack(anchor="w")
-            tk.Label(card, textvariable=value, bg=COLOR_BG, fg=colors.get(label, COLOR_TEXT),
+            tk.Label(card, textvariable=self.values[key], bg=COLOR_BG,
+                     fg=COLOR_DANGER if key == "Overdue" else COLOR_TEXT,
                      font=("Segoe UI", 17, "bold")).pack(anchor="w")
 
     def update_values(self, totals: dict[str, int]) -> None:
-        for label, total in totals.items():
-            self.values[label].set(str(total))
+        for key, total in totals.items():
+            self.values[key].set(str(total))
 
 
 class DataTable(tk.Frame):
     """A bordered table with striped rows and an empty message.
 
-    With has_status, the last value of each row is its status and sets its color.
+    With has_status, the last value of each row is a status code. It sets the
+    color and is shown in Vietnamese.
     """
 
+    STATUS_LABELS = {"Active": "Đang mượn", "Overdue": "Quá hạn", "Returned": "Đã trả",
+                     "Available": "Có sẵn", "On loan": "Đang mượn"}
     STATUS_COLORS = {"Overdue": COLOR_DANGER, "Returned": COLOR_MUTED, "On loan": COLOR_MUTED}
 
     def __init__(self, parent: tk.Misc, columns: tuple[tuple[str, str, int], ...],
@@ -262,7 +275,10 @@ class DataTable(tk.Frame):
     def set_rows(self, rows: list[tuple], empty_text: str, *, id_column: int | None = None) -> None:
         self.tree.delete(*self.tree.get_children())
         for index, row in enumerate(rows):
-            tags = [row[-1]] if self._has_status else []
+            tags = []
+            if self._has_status:
+                tags.append(row[-1])
+                row = (*row[:-1], self.STATUS_LABELS[row[-1]])
             if index % 2:
                 tags.append("alternate")
             options = {} if id_column is None else {"iid": str(row[id_column])}

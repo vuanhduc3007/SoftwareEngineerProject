@@ -4,6 +4,7 @@ Run from the project folder with PYTHONPATH set to src:
     py -m library_management.sample_data
 """
 
+import sys
 from pathlib import Path
 
 from .books import BookRepository
@@ -57,7 +58,7 @@ def add_sample_data(database_path: str | Path) -> tuple[int, int]:
     books = BookRepository(database_path)
     members = MemberRepository(database_path)
     if books.list_books() or members.list_members():
-        raise ValueError("The library already has books or members. Nothing was added.")
+        raise ValueError("Thư viện đã có sách hoặc thành viên. Không thêm dữ liệu nào.")
     for book in BOOKS:
         books.add_book(*book)
     for member in MEMBERS:
@@ -66,12 +67,15 @@ def add_sample_data(database_path: str | Path) -> tuple[int, int]:
 
 
 def main() -> None:
+    # A Windows console may not use UTF-8, which Vietnamese text needs.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     path = default_database_path()
     try:
         book_count, member_count = add_sample_data(path)
     except ValueError as error:
         raise SystemExit(str(error)) from error
-    print(f"Added {book_count} books and {member_count} members to {path}")
+    print(f"Đã thêm {book_count} sách và {member_count} thành viên vào {path}")
 
 
 if __name__ == "__main__":

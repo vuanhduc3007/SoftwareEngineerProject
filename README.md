@@ -22,6 +22,8 @@ $env:PYTHONPATH = "src"
 py -m library_management.app
 ```
 
+The interface is in Vietnamese. The [glossary](docs/specs/008-user-interface.md#glossary) maps the English names used here and in the specifications to the labels on screen.
+
 On first launch, the library owner should create the first administrator before giving anyone else access. Use **Add admin** while signed in as an administrator to create additional administrators. Sign out to switch accounts.
 
 Readers choose **Create reader account** on the sign-in screen. Select an available book and click **Borrow book** to borrow it for 14 days. **My loans** shows only the signed-in reader's history. Staff record physical returns through **Checkout**.

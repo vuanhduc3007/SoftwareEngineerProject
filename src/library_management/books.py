@@ -25,7 +25,7 @@ class BookRepository:
     def _clean_required(value: str, field: str) -> str:
         cleaned = value.strip()
         if not cleaned:
-            raise ValueError(f"{field} is required.")
+            raise ValueError(f"Hãy nhập {field}.")
         return cleaned
 
     @classmethod
@@ -84,8 +84,8 @@ class BookRepository:
     def add_book(
         self, title: str, author: str, isbn: str = "", category: str = ""
     ) -> int:
-        cleaned_title = self._clean_required(title, "Title")
-        cleaned_author = self._clean_required(author, "Author")
+        cleaned_title = self._clean_required(title, "tên sách")
+        cleaned_author = self._clean_required(author, "tác giả")
         with connection_scope(self.database_path) as connection:
             cursor = connection.execute(
                 """
@@ -109,8 +109,8 @@ class BookRepository:
         isbn: str = "",
         category: str = "",
     ) -> bool:
-        cleaned_title = self._clean_required(title, "Title")
-        cleaned_author = self._clean_required(author, "Author")
+        cleaned_title = self._clean_required(title, "tên sách")
+        cleaned_author = self._clean_required(author, "tác giả")
         with connection_scope(self.database_path) as connection:
             cursor = connection.execute(
                 """
