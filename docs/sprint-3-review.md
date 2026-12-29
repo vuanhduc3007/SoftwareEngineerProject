@@ -17,6 +17,6 @@ The earlier documentation runner skipped 11 GUI tests. The Windows follow-up ran
 ## Before hand-in
 
 - Rehearse the [demo](demo-guide.md) with fictitious records. Record elapsed time and any differences from the guide.
-- Confirm Vietnamese search expectations and accepted date formats with the group.
+- Confirm accepted date formats with the group.
 - For future changes, review criteria before coding, then link the implementation and test evidence in the same change request.
 

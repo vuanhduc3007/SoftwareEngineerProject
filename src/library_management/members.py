@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-from .database import connection_scope, initialize_database
+from .database import connection_scope, initialize_database, search_key
 
 
 class MemberRepository:
@@ -89,19 +89,15 @@ class MemberRepository:
             member = self.get_member(int(term))
             return [member] if member is not None else []
 
-        escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace(
-            "_", "\\_"
-        )
-        pattern = f"%{escaped_term}%"
         with connection_scope(self.database_path) as connection:
             rows = connection.execute(
                 """
                 SELECT id, name, email, phone, created_at
                 FROM members
-                WHERE name LIKE ? ESCAPE '\\' COLLATE NOCASE
+                WHERE instr(search_key(name), ?)
                 ORDER BY id
                 """,
-                (pattern,),
+                (search_key(term),),
             ).fetchall()
         return rows
 
