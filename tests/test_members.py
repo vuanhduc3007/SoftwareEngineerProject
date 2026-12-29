@@ -1,4 +1,5 @@
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -114,6 +115,15 @@ class MemberRepositoryTests(unittest.TestCase):
             [member["id"] for member in matches],
             [first_id, second_id, third_id],
         )
+
+    def test_search_members_ignores_case_of_vietnamese_letters(self):
+        member_id = self.repository.add_member("Vũ Anh Đức")
+        self.repository.add_member("Duc Tran")
+
+        for query in ("đức", "ĐỨC", "vũ anh", unicodedata.normalize("NFD", "đức")):
+            with self.subTest(query=query):
+                matches = self.repository.search_members(query)
+                self.assertEqual([member["id"] for member in matches], [member_id])
 
     def test_search_members_returns_empty_for_blank_or_unmatched_query(self):
         self.repository.add_member("Alex Smith")

@@ -4,7 +4,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from .database import connection_scope, initialize_database
+from .database import connection_scope, initialize_database, search_key
 
 
 @dataclass(frozen=True)
@@ -46,21 +46,18 @@ class BookRepository:
         term = search.strip()
         with connection_scope(self.database_path) as connection:
             if term:
-                escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace(
-                    "_", "\\_"
-                )
-                pattern = f"%{escaped_term}%"
+                key = search_key(term)
                 rows = connection.execute(
                     """
                     SELECT id, title, author, isbn, category
                     FROM books
-                    WHERE title LIKE ? ESCAPE '\\' COLLATE NOCASE
-                       OR author LIKE ? ESCAPE '\\' COLLATE NOCASE
-                       OR isbn LIKE ? ESCAPE '\\' COLLATE NOCASE
-                       OR category LIKE ? ESCAPE '\\' COLLATE NOCASE
+                    WHERE instr(search_key(title), ?)
+                       OR instr(search_key(author), ?)
+                       OR instr(search_key(isbn), ?)
+                       OR instr(search_key(category), ?)
                     ORDER BY id
                     """,
-                    (pattern, pattern, pattern, pattern),
+                    (key, key, key, key),
                 ).fetchall()
             else:
                 rows = connection.execute(
