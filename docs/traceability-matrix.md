@@ -74,6 +74,27 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | RB-02, RB-05 | Accounts.require | test_reader_access_and_private_history checks restricted callbacks and signed-out borrowing. |
 | RB-03, RB-04 | _borrow, _my_loans | test_reader_access_and_private_history checks ownership and isolation. Verify cancellation and the exact reader due date manually. |
 
+## [Interface and sample data](specs/008-user-interface.md)
+
+[Theme](../src/library_management/theme.py) · [Widgets](../src/library_management/widgets.py) · [Application](../src/library_management/app.py) · [Sample data](../src/library_management/sample_data.py) · [Interface tests](../tests/test_interface.py) · [Sample data tests](../tests/test_sample_data.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| UI-01 | _build_sidebar | test_sidebar_matches_role |
+| UI-02 | _refresh_totals | test_totals_match_role |
+| UI-03 | DataChanged event, _refresh_totals | test_totals_follow_changes_in_other_windows |
+| UI-04 | StatCards, LoanWindow._refresh_history | test_reports_totals_are_separate_and_match_rows and test_reports_match_saved_records_and_export |
+| UI-05 | DataTable.STATUS_COLORS | test_status_is_text_with_supporting_color |
+| UI-06 | DataTable.set_rows | test_empty_message_appears_only_without_rows |
+| UI-07 | RoundedButton, NavItem | test_buttons_work_from_the_keyboard and test_return_on_cancel_does_not_delete |
+| UI-08 | theme colors | test_text_contrast |
+| UI-09 | fit_window, DataTable._fit_columns, enable_high_dpi | test_windows_fit_screen_and_show_every_column. Linux screenshots at 1366×768, at minimum size and at 150% showed no clipping. Sharpness on Windows needs a manual check. |
+| SD-01 | add_sample_data | test_fills_empty_library_and_keeps_accounts |
+| SD-02 | add_sample_data | test_changes_nothing_when_a_book_or_member_exists |
+| SD-03 | BOOKS, MEMBERS | test_sample_records_are_placeholders_with_valid_isbns |
+
+The full suite ran 52 tests on Linux with Python 3.12, all passed. It has not yet run on Windows with the new interface.
+
 ## Documentation
 
 [WBS 3.5](specs/sprint-3-wbs-3.5.md) maps UG-01–UG-07 and DM-01–DM-05 to the [user guide](user-guide.md) and [demo](demo-guide.md). The Windows test run validates the exercised application behavior. Timing and clarity need a human rehearsal.

@@ -61,6 +61,10 @@ class ApplicationRegressionTests(unittest.TestCase):
             for item in table.get_children()
         ]
 
+    @staticmethod
+    def totals(window):
+        return {label: int(value.get()) for label, value in window.totals.values.items()}
+
     def add_book(self, title="Clean Code", author="Robert Martin"):
         self.app._save_book(None, title, author, "", "")
         return self.app.repository.list_books()[-1].id
@@ -107,8 +111,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.assertEqual(self.app.loan_repository.list_loans(reader.member_id)[0]["book_id"], book)
         self.app._my_loans()
         window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel))
-        table = next(w for w in window.winfo_children() if w.winfo_class() == "Treeview")
-        self.assertEqual([row[0] for row in self.rows(table)], ["Clean Code"])
+        self.assertEqual([row[0] for row in self.rows(window.loans.tree)], ["Clean Code"])
         self.app._show_form("login")
         self.assertFalse(window.winfo_exists())
         with self.assertRaises(PermissionError):
@@ -223,7 +226,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.app.search_var.set("absent-title")
         self.app._search()
         self.assertEqual(self.rows(self.app.book_table), [])
-        self.assertEqual(self.app.empty_label.cget("text"), "No books found.")
+        self.assertEqual(self.app.books.empty_label.cget("text"), "No books found.")
         self.app._clear_search()
         self.assertEqual(self.app._book_ids, [book_id])
 
@@ -308,16 +311,16 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.app._open_reports()
         reports = self.app.winfo_children()[-1]
         self.assertEqual(
-            reports.dashboard_var.get().split("     "),
-            ["Books: 4", "Members: 1", "Loans: 2", "Active: 1", "Overdue: 1", "Returned: 0"],
+            self.totals(reports),
+            {"Books": 4, "Members": 1, "Loans": 2, "Active": 1, "Overdue": 1, "Returned": 0},
         )
 
         self.checkout(loans, book_ids[2], member_id)
         loans._return()
         reports._refresh_history()
         self.assertEqual(
-            reports.dashboard_var.get().split("     "),
-            ["Books: 4", "Members: 1", "Loans: 3", "Active: 1", "Overdue: 1", "Returned: 1"],
+            self.totals(reports),
+            {"Books": 4, "Members": 1, "Loans": 3, "Active": 1, "Overdue": 1, "Returned": 1},
         )
 
         destination = self.folder / "report.csv"

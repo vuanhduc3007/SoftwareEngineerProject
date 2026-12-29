@@ -30,6 +30,17 @@ Email is a local login identifier. No verification email is sent. Each reader re
 
 Accounts, books and loans share the SQLite database under `%LOCALAPPDATA%\LibraryManagementSystem\library.db` for the current Windows profile. Roles restrict actions inside the application. Anyone with direct write access to this file can change the database. This is a local desktop project, with no shared server.
 
+## Sample data
+
+To fill an empty library with 20 books and 10 invented members for a demonstration:
+
+```powershell
+$env:PYTHONPATH = "src"
+py -m library_management.sample_data
+```
+
+The tool keeps existing accounts and changes nothing if the library already has a book or member. Click **Clear** in an open application to show the new books.
+
 ## Tests
 
 ```powershell
