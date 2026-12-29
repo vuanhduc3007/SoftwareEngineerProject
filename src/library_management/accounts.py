@@ -54,7 +54,7 @@ class Accounts:
             member_id = None
             if not admin:
                 member_id = db.execute(
-                    "INSERT INTO members(name, email) VALUES (?, ?)", (name, email)
+                    "INSERT INTO members(name, email, phone) VALUES (?, ?, '')", (name, email)
                 ).lastrowid
             db.execute(
                 "INSERT INTO accounts(name,email,salt,digest,role,member_id) VALUES (?,?,?,?,?,?)",

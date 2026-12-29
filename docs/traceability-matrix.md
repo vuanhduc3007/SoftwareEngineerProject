@@ -25,7 +25,7 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 | Criteria | Implementation | Evidence and limits |
 |---|---|---|
-| MC-01, MC-03 | add_member | test_add_member_trims_and_persists_values and test_add_member_allows_blank_optional_contact_values |
+| MC-01, MC-03 | add_member | test_add_member_trims_and_persists_values and test_add_member_allows_blank_optional_contact_values. test_registered_reader_has_blank_phone covers reader sign-up. |
 | MC-02 | _clean_details | test_add_member_rejects_missing_or_blank_name |
 | ME-01 | update_member | test_update_member_trims_and_persists_values_without_duplicate |
 | ME-02 | _clean_details | test_update_member_rejects_blank_name_without_changing_record |

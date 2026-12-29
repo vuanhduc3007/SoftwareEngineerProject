@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from library_management.app import BookForm, LibraryApplication, LoanWindow, MemberWindow
+from library_management.database import connection_scope
 
 
 class ApplicationRegressionTests(unittest.TestCase):
@@ -118,6 +119,20 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.app._login(" READER@example.org ", "password1")
         self.assertEqual(self.app.accounts.current, reader)
         self.assertEqual(len(self.app.loan_repository.list_loans(reader.member_id)), 1)
+
+    def test_registered_reader_has_blank_phone(self):
+        """MC-03: a missing phone is stored as "" and never shown as "None"."""
+        self.app.accounts.register("Reader", "reader@example.org", "password1")
+        member = self.app.member_repository.list_members()[0]
+        self.assertEqual(member["phone"], "")
+
+        # Readers registered by earlier versions still have NULL in the database.
+        with connection_scope(self.database_path) as connection:
+            connection.execute("UPDATE members SET phone = NULL")
+        table = self.open_members().table
+        self.assertEqual(
+            self.rows(table), [(str(member["id"]), "Reader", "reader@example.org", "")]
+        )
 
     def test_admin_registration_and_invalid_credentials(self):
         accounts = self.app.accounts

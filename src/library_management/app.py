@@ -574,7 +574,7 @@ class MemberWindow(tk.Toplevel):
         for member in members:
             self.table.insert(
                 "", "end", iid=str(member["id"]),
-                values=tuple(member[key] for key in ("id", "name", "email", "phone")),
+                values=tuple(member[key] or "" for key in ("id", "name", "email", "phone")),
             )
         self.status.set(f"Members found: {len(members)}")
 
