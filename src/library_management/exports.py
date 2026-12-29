@@ -8,6 +8,7 @@ from .loans import LoanRepository
 LOAN_HISTORY_HEADERS = (
     "Loan ID",
     "Book ID",
+    "Copy ID",
     "Book title",
     "Member ID",
     "Member name",
@@ -30,6 +31,7 @@ def export_loan_history(repository: LoanRepository, destination: str | Path) -> 
                 (
                     loan["id"],
                     loan["book_id"],
+                    loan["copy_id"],
                     loan["book_title"],
                     loan["member_id"],
                     loan["member_name"],

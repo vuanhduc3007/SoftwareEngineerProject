@@ -30,7 +30,11 @@ Readers choose **Create reader account** on the sign-in screen. Select an availa
 
 Email is a local login identifier. No verification email is sent. Each reader registration creates a new member. Existing records are never automatically claimed by email. Editing contact details in Members does not change login credentials. Members linked to accounts and books or members with loan history cannot be deleted.
 
-Accounts, books and loans share the SQLite database under `%LOCALAPPDATA%\LibraryManagementSystem\library.db` for the current Windows profile. Roles restrict actions inside the application. Anyone with direct write access to this file can change the database. This is a local desktop project, with no shared server.
+Each catalog row is one title. **Copies** lists the physical copies of the selected title, and Checkout uses the copy ID.
+
+Accounts, books, copies and loans share the SQLite database under `%LOCALAPPDATA%\LibraryManagementSystem\library.db` for the current Windows profile. Roles restrict actions inside the application. Anyone with direct write access to this file can change the database. This is a local desktop project, with no shared server.
+
+Opening a library from the version without copies converts it once and first saves the old file as `library-before-copies.db` in the same folder. Close older versions of the application before that. They cannot open the converted library.
 
 ## Sample data
 

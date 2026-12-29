@@ -79,7 +79,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         return member_id
 
     def checkout(self, window, book_id, member_id):
-        window.book_id_var.set(str(book_id))
+        window.copy_id_var.set(str(self.app.repository.list_copies(book_id)[0]["id"]))
         window.member_id_var.set(str(member_id))
         window._checkout()
 
@@ -100,7 +100,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         reader = self.app.accounts.require("reader")
         for action in (self.app._open_loans, self.app._open_members, self.app._open_reports,
                        self.app._new_admin, self.app._add_book, self.app._edit_book,
-                       self.app._delete_book):
+                       self.app._delete_book, self.app._open_copies):
             with self.assertRaises(PermissionError):
                 action()
         with self.assertRaises(PermissionError):
@@ -108,7 +108,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.select_book(book)
         self.dialogs.askyesno.return_value = True
         self.app._borrow()
-        self.assertIn(book, self.app.loan_repository.borrowed_book_ids())
+        self.assertEqual(self.app.repository.get_book(book).available, 0)
         self.assertEqual(self.app.loan_repository.list_loans(reader.member_id)[0]["book_id"], book)
         self.app._my_loans()
         window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel))
@@ -192,7 +192,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.assertEqual(
             [
                 (
-                    row["Loan ID"], row["Book title"], row["Member name"],
+                    row["Loan ID"], row["Copy ID"], row["Book title"], row["Member name"],
                     row["Checkout date"], row["Due date"], row["Return date"],
                     DataTable.STATUS_LABELS[row["Status"]],
                 )
@@ -268,7 +268,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         members._save()
 
         self.assertEqual(
-            self.rows(self.open_loans().loan_table)[0][1:3], ("New title", "New name")
+            self.rows(self.open_loans().loan_table)[0][2:4], ("New title", "New name")
         )
 
     def test_unavailable_book_cannot_be_checked_out_again(self):
@@ -278,7 +278,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.checkout(loans, book_id, member_id)
 
         self.dialogs.showerror.assert_called_once_with(
-            "Không thể cho mượn", "Sách này đang được mượn.", parent=loans
+            "Không thể cho mượn", "Cuốn sách này đang được mượn.", parent=loans
         )
         self.assertEqual(len(self.rows(loans.loan_table)), 1)
 
@@ -307,7 +307,8 @@ class ApplicationRegressionTests(unittest.TestCase):
         loans = self.open_loans()
         self.checkout(loans, book_ids[0], member_id)
         yesterday = date.today() - timedelta(days=1)
-        self.app.loan_repository.checkout_book(book_ids[1], member_id, yesterday, yesterday)
+        self.app.loan_repository.checkout_copy(
+            self.app.repository.list_copies(book_ids[1])[0]["id"], member_id, yesterday, yesterday)
 
         self.app._open_reports()
         reports = self.app.winfo_children()[-1]
@@ -334,7 +335,7 @@ class ApplicationRegressionTests(unittest.TestCase):
             }
         self.assertEqual(
             {(loan, title, DataTable.STATUS_LABELS[status]) for loan, title, status in exported},
-            {(row[0], row[1], row[-1]) for row in self.rows(reports.loan_table)}
+            {(row[0], row[2], row[-1]) for row in self.rows(reports.loan_table)}
         )
         self.assertEqual({status for _, _, status in exported}, {"Active", "Overdue", "Returned"})
 

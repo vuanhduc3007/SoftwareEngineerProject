@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from library_management import dialogs
 from library_management.app import (
-    BookForm, ConfirmDeleteDialog, LibraryApplication, LoanWindow, MemberWindow,
+    BookForm, ConfirmDeleteDialog, CopyWindow, LibraryApplication, LoanWindow, MemberWindow,
 )
 from library_management.theme import COLOR_BG, COLOR_ROW_ALT, COLOR_ROW_SELECTED, COLOR_TEXT
 from library_management.widgets import DataTable, NavItem, RoundedButton, RoundedEntry
@@ -69,7 +69,7 @@ class InterfaceTests(unittest.TestCase):
         for number in range(6):
             self.app.repository.add_book(f"Book {number}", "Author")
         today = date.today()
-        checkout = self.app.loan_repository.checkout_book
+        checkout = self.app.loan_repository.checkout_copy
         for book, member in ((1, 1), (2, 2)):
             checkout(book, member, today)
         for book, member in ((3, 1), (4, 2)):
@@ -104,7 +104,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(self.totals(), {"Books": 1, "Members": 2, "On loan": 0, "Overdue": 0})
 
         loans = LoanWindow(self.app, self.path)
-        loans.book_id_var.set("1")
+        loans.copy_id_var.set("1")
         loans.member_id_var.set("1")
         loans._checkout()
         self.assertEqual(self.totals()["On loan"], 1)
@@ -121,6 +121,82 @@ class InterfaceTests(unittest.TestCase):
             self.app.book_table.selection_set(self.app.book_table.get_children()[1])
             self.app._delete_book()
             self.assertEqual(self.totals()["Books"], 1)
+
+    def open_copies(self, **details):
+        self.app._save_book(None, "Mắt biếc", "Nguyễn Nhật Ánh", "", "", **details)
+        self.app.book_table.selection_set(self.app.book_table.get_children()[-1])
+        self.app._open_copies()
+        window = self.app.winfo_children()[-1]
+        self.assertIsInstance(window, CopyWindow)
+        window.wait_window = lambda _window=None: None
+        return window
+
+    @staticmethod
+    def rows(table):
+        return [tuple(map(str, table.item(row, "values"))) for row in table.get_children()]
+
+    def test_book_form_asks_for_number_of_copies(self):
+        """CP-01"""
+        form = BookForm(self.app, self.app._save_book)
+        self.assertEqual(form.copies_var.get(), "1")
+        form.title_var.set("Số đỏ")
+        form.author_var.set("Vũ Trọng Phụng")
+        for wrong in ("", "0", "101", "-1", "hai", "1.5", "²"):
+            with self.subTest(copies=wrong):
+                form.copies_var.set(wrong)
+                form._save()
+                self.assertTrue(form.winfo_exists())
+                self.assertEqual(self.app.repository.list_books(), [])
+        form.copies_var.set("3")
+        form._save()
+        self.assertFalse(form.winfo_exists())
+        self.assertEqual(self.app.repository.list_books()[0].copies, 3)
+        self.assertIn("Mã cuốn: 1, 2, 3.", self.app.status_var.get())
+
+    def test_copies_window(self):
+        """CP-02, CP-03, CP-04, CP-05, CP-09"""
+        window = self.open_copies(copies="2")
+        yesterday = date.today() - timedelta(days=1)
+        self.app.loan_repository.checkout_copy(1, 1, yesterday, yesterday)
+        window._add()
+        self.assertEqual(self.rows(window.copies.tree), [
+            ("1", "Reader", yesterday.isoformat(), "Quá hạn"),
+            ("2", "", "", "Có sẵn"), ("3", "", "", "Có sẵn"),
+        ])
+        # The catalog follows the change and keeps the selected book.
+        self.assertEqual(self.rows(self.app.book_table)[0][-1], "2/3")
+        self.assertEqual(len(self.app.book_table.selection()), 1)
+        loans = LoanWindow(self.app, self.path)
+        self.assertEqual(self.rows(loans.loan_table)[0][:3], ("1", "1", "Mắt biếc"))
+
+        with patch("library_management.app.ConfirmDeleteDialog") as dialog, \
+                patch("library_management.app.dialogs.showerror") as error:
+            window.copies.tree.selection_set("3")
+            dialog.return_value.confirmed = False
+            window._delete()
+            self.assertEqual(len(window.copies.tree.get_children()), 3)
+            dialog.return_value.confirmed = True
+            window._delete()
+            self.assertEqual(self.rows(self.app.book_table)[0][-1], "1/2")
+            error.assert_not_called()
+            window.copies.tree.selection_set("1")
+            window._delete()
+            self.assertIn("lịch sử mượn", error.call_args.args[1])
+
+    def test_reader_sees_a_book_while_a_copy_is_free(self):
+        """CP-02, CP-08"""
+        self.app._save_book(None, "Mắt biếc", "Nguyễn Nhật Ánh", "", "", "2")
+        self.app.member_repository.add_member("Other")
+        self.app.loan_repository.checkout_copy(1, 2, date.today())
+        self.sign_in("reader")
+        self.assertEqual(self.rows(self.app.book_table)[0][-1], "Có sẵn")
+        self.assertEqual(self.totals()["Available"], 1)
+        self.app.book_table.selection_set(self.app.book_table.get_children()[0])
+        with patch("library_management.app.dialogs.askyesno", return_value=True):
+            self.app._borrow()
+        self.assertEqual(self.app.loan_repository.list_loans(member_id=1)[0]["copy_id"], 2)
+        self.assertEqual(self.rows(self.app.book_table)[0][-1], "Đang mượn")
+        self.assertEqual(self.totals()["Available"], 0)
 
     def test_reports_totals_are_separate_and_match_rows(self):
         """UI-04"""
@@ -211,8 +287,10 @@ class InterfaceTests(unittest.TestCase):
         members = MemberWindow(self.app, self.app.member_repository)
         loans = LoanWindow(self.app, self.path)
         reports = LoanWindow(self.app, self.path, reports=True)
+        copies = self.open_copies()
         for window, table in ((self.app, self.app.books), (members, members.members),
-                              (loans, loans.loans), (reports, reports.loans)):
+                              (loans, loans.loans), (reports, reports.loans),
+                              (copies, copies.copies)):
             with self.subTest(window=window.title()):
                 window.update()
                 self.assertLessEqual(window.winfo_width(), window.winfo_screenwidth())
@@ -224,6 +302,7 @@ class InterfaceTests(unittest.TestCase):
 
     def test_text_contrast(self):
         """UI-08"""
+        self.open_copies()
         self.add_loans()
         LoanWindow(self.app, self.path)
         LoanWindow(self.app, self.path, reports=True)
@@ -276,6 +355,7 @@ class InterfaceTests(unittest.TestCase):
         LoanWindow(self.app, self.path)
         LoanWindow(self.app, self.path, reports=True)
         MemberWindow(self.app, self.app.member_repository)
+        self.open_copies()
         BookForm(self.app, self.app._save_book)
         ConfirmDeleteDialog(self.app)
         self.app._new_admin()
@@ -324,7 +404,7 @@ class InterfaceTests(unittest.TestCase):
             self.assertIs(dialogs.askyesno("Hỏi", "Tiếp tục?", parent=form), expected)
             self.assertEqual(self.app.grab_current(), form)
 
-    def test_only_email_and_password_style_fields_take_exact_keys(self):
+    def test_only_fields_without_vietnamese_words_take_exact_keys(self):
         """UI-11, UI-12"""
         def exact(form):
             return {key: entry.master.exact_keys for key, entry in form.fields.items()}
@@ -342,7 +422,8 @@ class InterfaceTests(unittest.TestCase):
         self.assertFalse(self.app.search_entry.master.exact_keys)
         self.assertFalse(members.search_entry.master.exact_keys)
         self.assertFalse(members.name_entry.master.exact_keys)
-        self.assertFalse(any(w.exact_keys for w in walk(book) if isinstance(w, RoundedEntry)))
+        entries = [w for w in walk(book) if isinstance(w, RoundedEntry)]
+        self.assertEqual([w.exact_keys for w in entries], [False] * 4 + [True])
 
     def test_focus_configures_the_input_method(self):
         """UI-11, UI-12"""

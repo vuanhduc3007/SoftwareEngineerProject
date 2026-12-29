@@ -28,95 +28,87 @@ class LoanRepository:
             raise ValueError(f"Ngày không hợp lệ. Nhập {field} theo dạng YYYY-MM-DD, ví dụ 2026-01-31.") from error
         return parsed.isoformat()
 
-    def checkout_book(
+    def checkout_copy(
         self,
-        book_id: int,
+        copy_id: int,
         member_id: int,
         due_date: date | datetime | str,
         checkout_date: date | datetime | str | None = None,
     ) -> int:
+        """Lend one physical copy, chosen by its code."""
+        checkout, due = self._loan_dates(due_date, checkout_date)
+        with connection_scope(self.database_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            copy = connection.execute(
+                "SELECT id FROM book_copies WHERE id = ?", (copy_id,)
+            ).fetchone()
+            if copy is None:
+                raise ValueError("Không tìm thấy cuốn sách có mã này.")
+
+            active = connection.execute(
+                "SELECT id FROM loans WHERE copy_id = ? AND return_date IS NULL", (copy_id,)
+            ).fetchone()
+            if active is not None:
+                raise ValueError("Cuốn sách này đang được mượn.")
+            return self._insert_loan(connection, copy_id, member_id, checkout, due)
+
+    def borrow_book(self, book_id: int, member_id: int, due_date: date | datetime | str) -> int:
+        """Lend a reader the free copy of a book with the lowest code."""
+        checkout, due = self._loan_dates(due_date)
+        with connection_scope(self.database_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            copies = connection.execute(
+                """
+                SELECT c.id, l.member_id AS borrower
+                FROM book_copies AS c
+                LEFT JOIN loans AS l ON l.copy_id = c.id AND l.return_date IS NULL
+                WHERE c.book_id = ?
+                ORDER BY c.id
+                """,
+                (book_id,),
+            ).fetchall()
+            if any(copy["borrower"] == member_id for copy in copies):
+                raise ValueError("Bạn đang mượn sách này rồi.")
+            free = next((copy["id"] for copy in copies if copy["borrower"] is None), None)
+            if free is None:
+                raise ValueError("Sách này không còn cuốn nào có sẵn.")
+            return self._insert_loan(connection, free, member_id, checkout, due)
+
+    def _loan_dates(
+        self,
+        due_date: date | datetime | str,
+        checkout_date: date | datetime | str | None = None,
+    ) -> tuple[str, str]:
         checkout = self._normalize_date(checkout_date or date.today(), "ngày mượn")
         due = self._normalize_date(due_date, "hạn trả")
         if due < checkout:
             raise ValueError("Hạn trả không được trước ngày mượn.")
+        return checkout, due
 
-        with connection_scope(self.database_path) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            book = connection.execute(
-                "SELECT id FROM books WHERE id = ?", (book_id,)
-            ).fetchone()
-            if book is None:
-                raise ValueError("Không tìm thấy sách có mã này.")
-
-            member = connection.execute(
-                "SELECT id FROM members WHERE id = ?", (member_id,)
-            ).fetchone()
-            if member is None:
-                raise ValueError("Không tìm thấy thành viên có mã này.")
-
-            active = connection.execute(
-                """
-                SELECT id
-                FROM loans
-                WHERE book_id = ? AND return_date IS NULL
-                """,
-                (book_id,),
-            ).fetchone()
-            if active is not None:
-                raise ValueError("Sách này đang được mượn.")
-
-            cursor = connection.execute(
-                """
-                INSERT INTO loans (
-                    book_id, member_id, checkout_date, due_date, return_date
-                )
-                VALUES (?, ?, ?, ?, NULL)
-                """,
-                (book_id, member_id, checkout, due),
-            )
-        return cursor.lastrowid
-
-    def checkout(
-        self,
-        book_id: int,
-        member_id: int,
-        due_date: date | datetime | str,
-        checkout_date: date | datetime | str | None = None,
+    @staticmethod
+    def _insert_loan(
+        connection: sqlite3.Connection, copy_id: int, member_id: int, checkout: str, due: str
     ) -> int:
-        return self.checkout_book(book_id, member_id, due_date, checkout_date)
+        member = connection.execute(
+            "SELECT id FROM members WHERE id = ?", (member_id,)
+        ).fetchone()
+        if member is None:
+            raise ValueError("Không tìm thấy thành viên có mã này.")
+        return connection.execute(
+            "INSERT INTO loans (copy_id, member_id, checkout_date, due_date) VALUES (?, ?, ?, ?)",
+            (copy_id, member_id, checkout, due),
+        ).lastrowid
 
     def get_loan(self, loan_id: int) -> sqlite3.Row | None:
         with connection_scope(self.database_path) as connection:
             return connection.execute(
                 """
-                SELECT id, book_id, member_id, checkout_date, due_date, return_date
+                SELECT id, copy_id, member_id, checkout_date, due_date, return_date
                 FROM loans
                 WHERE id = ?
                 """,
                 (loan_id,),
             ).fetchone()
-
-    def borrowed_book_ids(self) -> set[int]:
-        with connection_scope(self.database_path) as connection:
-            rows = connection.execute("SELECT book_id FROM loans WHERE return_date IS NULL")
-            return {row["book_id"] for row in rows}
-
-    def is_book_available(self, book_id: int) -> bool:
-        with connection_scope(self.database_path) as connection:
-            book = connection.execute(
-                "SELECT id FROM books WHERE id = ?", (book_id,)
-            ).fetchone()
-            if book is None:
-                return False
-            active = connection.execute(
-                """
-                SELECT id
-                FROM loans
-                WHERE book_id = ? AND return_date IS NULL
-                """,
-                (book_id,),
-            ).fetchone()
-        return active is None
 
     def return_loan(self, loan_id: int, return_date: date | datetime | str | None = None) -> bool:
         returned = self._normalize_date(return_date or date.today(), "ngày trả")
@@ -143,19 +135,19 @@ class LoanRepository:
             )
         return cursor.rowcount > 0
 
-    def return_book(
-        self, book_id: int, return_date: date | datetime | str | None = None
+    def return_copy(
+        self, copy_id: int, return_date: date | datetime | str | None = None
     ) -> bool:
         with connection_scope(self.database_path) as connection:
             loan = connection.execute(
                 """
                 SELECT id
                 FROM loans
-                WHERE book_id = ? AND return_date IS NULL
+                WHERE copy_id = ? AND return_date IS NULL
                 ORDER BY id DESC
                 LIMIT 1
                 """,
-                (book_id,),
+                (copy_id,),
             ).fetchone()
         if loan is None:
             return False
@@ -177,7 +169,7 @@ class LoanRepository:
             where.append("l.member_id = ?")
             parameters.append(member_id)
         if book_id is not None:
-            where.append("l.book_id = ?")
+            where.append("c.book_id = ?")
             parameters.append(book_id)
         where_sql = f"WHERE {' AND '.join(where)}" if where else ""
 
@@ -186,7 +178,8 @@ class LoanRepository:
                 f"""
                 SELECT
                     l.id,
-                    l.book_id,
+                    c.book_id,
+                    l.copy_id,
                     b.title AS book_title,
                     l.member_id,
                     m.name AS member_name,
@@ -194,7 +187,8 @@ class LoanRepository:
                     l.due_date,
                     l.return_date
                 FROM loans AS l
-                JOIN books AS b ON b.id = l.book_id
+                JOIN book_copies AS c ON c.id = l.copy_id
+                JOIN books AS b ON b.id = c.book_id
                 JOIN members AS m ON m.id = l.member_id
                 {where_sql}
                 ORDER BY l.checkout_date DESC, l.id DESC

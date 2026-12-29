@@ -22,7 +22,7 @@ The user guide is written in Vietnamese and uses the application's Vietnamese co
 | UG-03 | Explain catalog search/clear and admin add/edit/delete, including required and optional fields and protected deletion. | A reader can follow the listed controls; title and author are required, ISBN and category optional, and a book with loan history is identified as non-deletable. |
 | UG-04 | Explain member search, create, edit, and delete constraints. | The guide identifies ID/name search, required name, optional contact fields, and the linked-account/loan-history deletion restriction. |
 | UG-05 | Explain reader borrowing and loan-history viewing, plus admin checkout and physical return. | The guide describes the 14-day reader loan, checkout inputs, generated Loan ID, return action, and Active/Overdue/Returned statuses. |
-| UG-06 | Explain report refresh and CSV export, including the exported fields. | The guide lists the six dashboard counts and all nine CSV columns. |
+| UG-06 | Explain report refresh and CSV export, including the exported fields. | The guide lists the six dashboard counts and all ten CSV columns. |
 | UG-07 | Describe persistence and local-only storage accurately. | The guide says the database is per Windows profile and not shared/synchronized across machines. |
 
 ### Final demo flow

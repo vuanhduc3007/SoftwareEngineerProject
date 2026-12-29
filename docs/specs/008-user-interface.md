@@ -25,14 +25,14 @@ As a presenter, I need a library that already holds books and members without en
 | UI-09 | Open each window on a 1366×768 display, then at its minimum size. | The window fits the screen, no label, button or input is cut off, and every table column stays visible. On Windows, text is sharp at 125% and 150% scaling. |
 | UI-10 | Open every window as each role, and trigger each message. | Titles, labels, buttons, column headings, statuses, status-bar text, validation errors and confirmation buttons are in Vietnamese. |
 | UI-11 | On Windows, use a Vietnamese keyboard to type a name, title or search text. | The unfinished word appears at the cursor in the same font and size as finished text. |
-| UI-12 | On Windows, use a Vietnamese keyboard to type an email address or a password. | The keys are entered exactly as pressed, so “as” does not become “á”. No password character is ever shown unmasked. |
+| UI-12 | On Windows, use a Vietnamese keyboard to type an email address, a password or the number of copies. | The keys are entered exactly as pressed, so “as” does not become “á”. No password character is ever shown unmasked. |
 | SD-01 | Run the sample data tool on a library with no books and no members. | It adds 20 books and 10 members and reports both counts. Accounts are unchanged and no loan is created. |
 | SD-02 | Run the tool when any book or member exists. | It changes nothing and explains why. |
 | SD-03 | Inspect the sample members. | Names are invented, email addresses use example.com, and phone numbers are placeholders. |
 
 ## Boundaries and verification
 
-Checkout, Members, Reports and My loans remain separate windows. Database tables, roles, validation and the CSV format do not change. A dark theme and switching languages are out of scope.
+Checkout, Members, Reports and My loans remain separate windows. This redesign does not change database tables, roles, validation or the CSV format. [spec 009](009-book-copies-3nf.md) changes tables and the CSV later. A dark theme and switching languages are out of scope.
 
 Status codes in the code and the CSV headers and statuses stay in English, because [CSV-01–CSV-04](005-csv-export.md) define that file format. The Windows file chooser follows the Windows display language.
 
@@ -42,7 +42,7 @@ UI-01–UI-08, UI-10 and SD-01–SD-03 are checked by automated tests. For UI-11
 
 ## Glossary
 
-Specs 001–007 use the English names. The application shows the Vietnamese ones.
+Specs 001–007 use the English names. The application shows the Vietnamese ones. [spec 009](009-book-copies-3nf.md) adds the names for copies.
 
 | English name | Vietnamese label |
 |---|---|
@@ -54,7 +54,7 @@ Specs 001–007 use the English names. The application shows the Vietnamese ones
 | Add, Edit, Delete, Save, Cancel | Thêm, Sửa, Xóa, Lưu, Hủy |
 | Search, Clear, Refresh, Export CSV | Tìm kiếm, Bỏ lọc, Làm mới, Xuất CSV |
 | Borrow book | Mượn sách |
-| Book ID, Member ID, Loan ID, Due date | Mã sách, Mã thành viên, Mã mượn, Hạn trả |
+| Copy ID, Member ID, Loan ID, Due date | Mã cuốn, Mã thành viên, Mã mượn, Hạn trả |
 | Active, Overdue, Returned | Đang mượn, Quá hạn, Đã trả |
 | Available, On loan | Có sẵn, Đang mượn |
 | Delete failed, Export failed | Không thể xóa, Không thể xuất |

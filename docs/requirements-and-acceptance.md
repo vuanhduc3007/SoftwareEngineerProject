@@ -18,7 +18,7 @@ The application is a Windows desktop tool for a librarian. It uses Python/Tkinte
 - **FR-04 Persist:** Book changes are stored locally in SQLite and remain available after the application is closed and reopened.
 - **FR-05 Feedback:** The app provides clear feedback when an operation succeeds or cannot be completed because the input is invalid.
 
-The following scenarios cover the Sprint 2 repositories. The [feature specifications](traceability-matrix.md) extend this baseline with member deletion, reporting, CSV, local accounts and reader borrowing. The later rules are retrospective additions.
+The following scenarios cover the Sprint 2 repositories. The [feature specifications](traceability-matrix.md) extend this baseline with member deletion, reporting, CSV, local accounts and reader borrowing. The later rules are retrospective additions. Since [spec 009](specs/009-book-copies-3nf.md), a loan is for one physical copy, so "book" in the checkout and return checks below means that copy.
 
 ### Member-create increment
 
@@ -103,7 +103,7 @@ These are observable, implementation-independent checks for the Sprint 1 book ca
 
 ## Agreed catalog rules
 
-The catalog uses Title and Author as required fields; ISBN and Category are optional. Search covers all four fields without case sensitivity. These rules match the Sprint 1 UI sketch and implemented catalog. The Sprint 1 scope does not define ISBN uniqueness.
+The catalog uses Title and Author as required fields; ISBN and Category are optional. Search covers all four fields without case sensitivity. These rules match the Sprint 1 UI sketch and implemented catalog. The Sprint 1 scope does not define ISBN uniqueness. [Spec 009](specs/009-book-copies-3nf.md) adds it.
 
 ## Sprint 1 traceability
 

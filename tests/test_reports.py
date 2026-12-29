@@ -28,14 +28,15 @@ class ReportTests(unittest.TestCase):
             returned_book = books.add_book("Returned book", "Author")
             self.assertTrue(books.delete_book(books.add_book("Temporary", "Author")))
 
-            loans.checkout_book(active_book, member_id, today)
-            loans.checkout_book(overdue_book, member_id, yesterday, checkout_date=yesterday)
-            returned_id = loans.checkout_book(returned_book, member_id, today)
+            loans.borrow_book(active_book, member_id, today)
+            overdue_copy = books.list_copies(overdue_book)[0]["id"]
+            loans.checkout_copy(overdue_copy, member_id, yesterday, checkout_date=yesterday)
+            returned_id = loans.borrow_book(returned_book, member_id, today)
             self.assertTrue(loans.return_loan(returned_id))
 
             reopened = LoanRepository(database)
-            self.assertTrue(reopened.is_book_available(returned_book))
-            self.assertFalse(reopened.is_book_available(active_book))
+            self.assertEqual(books.get_book(returned_book).available, 1)
+            self.assertEqual(books.get_book(active_book).available, 0)
             rows = loan_report(reopened)
             self.assertEqual(
                 dashboard_counts(database, rows),

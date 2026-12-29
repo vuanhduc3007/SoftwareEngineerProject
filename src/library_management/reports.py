@@ -9,7 +9,7 @@ from .loans import LoanRepository
 def loan_report(repository: LoanRepository) -> list[tuple]:
     return [
         (
-            loan["id"], loan["book_title"], loan["member_name"],
+            loan["id"], loan["copy_id"], loan["book_title"], loan["member_name"],
             loan["checkout_date"], loan["due_date"], loan["return_date"] or "",
             repository.loan_status(loan),
         )

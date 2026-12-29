@@ -42,10 +42,10 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 | Criteria | Implementation | Evidence and limits |
 |---|---|---|
-| CO-01 | checkout_book | test_checkout_creates_active_loan_and_book_is_unavailable |
-| CO-02, CO-03, CO-04 | checkout_book | test_checkout_rejects_missing_member_book_and_duplicate_active_loan and test_unavailable_book_cannot_be_checked_out_again |
-| CO-05 | _normalize_date, checkout_book | test_checkout_rejects_missing_invalid_and_past_due_dates. The separate Python 3.15 probe accepted 20300102. |
-| RT-01, RT-02, RT-03 | return_loan, return_book | test_return_updates_loan_and_makes_book_available_once and test_return_book_uses_active_loan |
+| CO-01 | checkout_copy | test_checkout_creates_active_loan_and_copy_is_unavailable |
+| CO-02, CO-03, CO-04 | checkout_copy | test_checkout_rejects_missing_member_copy_and_duplicate_active_loan and test_unavailable_book_cannot_be_checked_out_again |
+| CO-05 | _loan_dates, _normalize_date | test_checkout_rejects_missing_invalid_and_past_due_dates. The separate Python 3.15 probe accepted 20300102. |
+| RT-01, RT-02, RT-03 | return_loan, return_copy | test_return_updates_loan_and_makes_copy_available_once and test_return_copy_uses_active_loan |
 | LH-01, LH-02, LH-03, LH-04 | list_loans, loan_status | test_history_includes_status_and_filters, test_edited_names_appear_in_loan_history and test_dashboard_and_report_match_saved_records cover filters, statuses and sample ordering. |
 
 ## [Reports](specs/004-dashboard-reports.md) and [CSV](specs/005-csv-export.md)
@@ -82,7 +82,7 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 |---|---|---|
 | UI-01 | _build_sidebar | test_sidebar_matches_role |
 | UI-02 | _refresh_totals | test_totals_match_role |
-| UI-03 | DataChanged event, _refresh_totals | test_totals_follow_changes_in_other_windows |
+| UI-03 | DataChanged event, _refresh_catalog | test_totals_follow_changes_in_other_windows |
 | UI-04 | StatCards, LoanWindow._refresh_history | test_reports_totals_are_separate_and_match_rows and test_reports_match_saved_records_and_export |
 | UI-05 | DataTable.STATUS_COLORS | test_status_is_text_with_supporting_color |
 | UI-06 | DataTable.set_rows | test_empty_message_appears_only_without_rows |
@@ -90,13 +90,35 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | UI-08 | theme colors | test_text_contrast |
 | UI-09 | fit_window, DataTable._fit_columns, enable_high_dpi | test_windows_fit_screen_and_show_every_column. Linux screenshots at 1366×768, at minimum size and at 150% showed no clipping. Sharpness on Windows needs a manual check. |
 | UI-10 | app.py, signin.py, dialogs.py, DataTable.STATUS_LABELS | test_windows_are_in_vietnamese, test_messages_are_in_vietnamese and test_message_dialogs |
-| UI-11 | configure_input | test_only_email_and_password_style_fields_take_exact_keys and test_focus_configures_the_input_method. Check the visible result with a Vietnamese keyboard on Windows. |
+| UI-11 | configure_input | test_only_fields_without_vietnamese_words_take_exact_keys and test_focus_configures_the_input_method. Check the visible result with a Vietnamese keyboard on Windows. |
 | UI-12 | configure_input, RoundedEntry.exact_keys | Same tests and manual check as UI-11. |
 | SD-01 | add_sample_data | test_fills_empty_library_and_keeps_accounts |
 | SD-02 | add_sample_data | test_changes_nothing_when_a_book_or_member_exists |
 | SD-03 | BOOKS, MEMBERS | test_sample_records_are_placeholders_with_valid_isbns |
 
-The full suite ran 57 tests on Linux with Python 3.12, all passed. It has not yet run on Windows with the new interface.
+## [Book copies and third normal form](specs/009-book-copies-3nf.md)
+
+[Schema and upgrade](../src/library_management/database.py) · [Book repository](../src/library_management/books.py) · [Loan repository](../src/library_management/loans.py) · [Application](../src/library_management/app.py) · [Copy and upgrade tests](../tests/test_copies.py) · [Interface tests](../tests/test_interface.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| NF-01 | initialize_database | test_book_details_are_stored_once |
+| NF-02 | UNIQUE_ISBN, BookRepository._write | test_isbn_identifies_one_book |
+| NF-03 | list_loans | test_one_edit_reaches_every_copy_and_loan |
+| CP-01 | BookForm, add_book | test_number_of_copies and test_book_form_asks_for_number_of_copies |
+| CP-02 | SELECT_BOOKS, _load_books | test_copies_window and test_reader_sees_a_book_while_a_copy_is_free |
+| CP-03 | CopyWindow, list_copies | test_copies_window |
+| CP-04, CP-05 | add_copy, delete_copy | test_add_and_delete_copies and test_copies_window |
+| CP-06 | delete_book | test_delete_book_with_copies |
+| CP-07 | checkout_copy | test_desk_lends_the_copy_with_the_given_code |
+| CP-08 | borrow_book | test_reader_gets_the_lowest_free_copy and test_reader_sees_a_book_while_a_copy_is_free. A separate probe with four simultaneous borrowers and two copies found no double loan in 100 rounds. |
+| CP-09 | loan_report, export_loan_history | test_copies_window, test_full_workflow_persists_and_exports_after_restart and test_export_writes_expected_fields_for_each_status |
+| CP-10 | _open_copies | test_reader_access_and_private_history |
+| MG-01 | _separate_copies | test_upgrade_keeps_codes_loans_and_accounts and test_upgraded_library_has_the_same_tables_as_a_new_one |
+| MG-02, MG-03 | _separate_copies | test_upgrade_keeps_codes_loans_and_accounts |
+| MG-04 | _separate_copies | test_upgrade_saves_the_old_library_once and test_failed_upgrade_leaves_the_library_unchanged |
+
+The full suite ran 72 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed.
 
 ## Documentation
 
