@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 import tkinter as tk
 from datetime import date, timedelta
 from pathlib import Path
@@ -27,13 +26,14 @@ from .theme import (
 from .widgets import DataTable, NavItem, RoundedButton, RoundedEntry, StatCards
 
 LOAN_COLUMNS = (
-    ("id", "Mã mượn", 90),
-    ("book", "Sách", 230),
-    ("member", "Thành viên", 180),
-    ("checkout", "Ngày mượn", 110),
-    ("due", "Hạn trả", 110),
-    ("returned", "Ngày trả", 110),
-    ("status", "Trạng thái", 110),
+    ("id", "Mã mượn", 95),
+    ("copy", "Mã cuốn", 95),
+    ("book", "Sách", 170),
+    ("member", "Thành viên", 155),
+    ("checkout", "Ngày mượn", 112),
+    ("due", "Hạn trả", 112),
+    ("returned", "Ngày trả", 112),
+    ("status", "Trạng thái", 114),
 )
 
 
@@ -77,21 +77,25 @@ class BookForm(tk.Toplevel):
         self.author_var = tk.StringVar(value=book.author if book else "")
         self.isbn_var = tk.StringVar(value=book.isbn if book else "")
         self.category_var = tk.StringVar(value=book.category if book else "")
+        self.copies_var = tk.StringVar(value="1")
 
         content = tk.Frame(self, bg=COLOR_BG, padx=dp(28), pady=dp(22))
         content.pack(fill="both", expand=True)
         tk.Label(content, text=self.title(), bg=COLOR_BG, fg=COLOR_TEXT,
                  font=FONT_SECTION).pack(anchor="w", pady=(0, dp(6)))
-        fields = (
+        fields = [
             ("Tên sách *", self.title_var),
             ("Tác giả *", self.author_var),
             ("ISBN", self.isbn_var),
             ("Thể loại", self.category_var),
-        )
+        ]
+        if not book:
+            fields.append(("Số cuốn *", self.copies_var))
         for index, (label, variable) in enumerate(fields):
             tk.Label(content, text=label, bg=COLOR_BG, fg=COLOR_TEXT, font=FONT).pack(
                 anchor="w", pady=(dp(8), dp(3)))
-            field = RoundedEntry(content, textvariable=variable, width=400)
+            field = RoundedEntry(content, textvariable=variable, width=400,
+                                 exact_keys=variable is self.copies_var)
             field.pack(fill="x")
             if index == 0:
                 self._first_entry = field.entry
@@ -117,6 +121,7 @@ class BookForm(tk.Toplevel):
                 self.author_var.get(),
                 self.isbn_var.get(),
                 self.category_var.get(),
+                self.copies_var.get(),
             )
             self._on_save(self._book.id if self._book else None, *values)
         except ValueError as error:
@@ -129,6 +134,80 @@ class ConfirmDeleteDialog(MessageDialog):
     def __init__(self, parent: tk.Misc, item_type: str = "sách") -> None:
         super().__init__(parent, "Xác nhận xóa", f"Xóa {item_type} này? Không thể hoàn tác.",
                          "Xóa", "Hủy", danger=True)
+
+
+class CopyWindow(tk.Toplevel):
+    """Lists the physical copies of one book."""
+
+    def __init__(self, parent: tk.Misc, repository: BookRepository, book: Book) -> None:
+        super().__init__(parent)
+        self.repository = repository
+        self.book = book
+        self.title("Các cuốn")
+        fit_window(self, 760, 460, 640, 360)
+        self.configure(bg=COLOR_PAGE)
+        self.transient(parent)
+        self.status = tk.StringVar()
+        _status_bar(self, self.status).pack(side="bottom", fill="x")
+        content = tk.Frame(self, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
+        content.pack(fill="both", expand=True)
+        buttons = tk.Frame(content, bg=COLOR_PAGE)
+        RoundedButton(buttons, "Thêm cuốn", self._add, "primary").pack(side="left")
+        RoundedButton(buttons, "Xóa cuốn", self._delete, "danger").pack(
+            side="left", padx=(dp(8), 0))
+        tk.Label(content, text=book.title, bg=COLOR_PAGE, fg=COLOR_TEXT, font=FONT_TITLE,
+                 justify="left", wraplength=dp(590)).pack(anchor="w")
+        tk.Label(content, text="Mỗi cuốn sách thật có một mã riêng để cho mượn",
+                 bg=COLOR_PAGE, fg=COLOR_MUTED, font=FONT).pack(anchor="w")
+        buttons.pack(anchor="w", pady=dp(16))
+        self.copies = DataTable(content, (
+            ("id", "Mã cuốn", 90), ("member", "Người mượn", 260), ("due", "Hạn trả", 120),
+            ("status", "Tình trạng", 120),
+        ), has_status=True)
+        self.copies.pack(fill="both", expand=True)
+        self._refresh()
+
+    def _refresh(self) -> None:
+        copies = self.repository.list_copies(self.book.id)
+        today = date.today().isoformat()
+        rows = []
+        for copy in copies:
+            status = "Available"
+            if copy["due_date"]:
+                status = "Overdue" if copy["due_date"] < today else "On loan"
+            rows.append((copy["id"], copy["member_name"] or "", copy["due_date"] or "", status))
+        self.copies.set_rows(rows, "Sách này không còn cuốn nào.", id_column=0)
+        free = sum(row[-1] == "Available" for row in rows)
+        self.status.set(f"Còn {free} trên tổng số {len(rows)} cuốn.")
+
+    def _changed(self, message: str) -> None:
+        self._refresh()
+        self.master.event_generate("<<DataChanged>>")
+        self.status.set(message)
+
+    def _add(self) -> None:
+        try:
+            copy_id = self.repository.add_copy(self.book.id)
+        except ValueError as error:
+            dialogs.showerror("Không thể thêm", str(error), parent=self)
+            return
+        self._changed(f"Đã thêm cuốn số {copy_id}.")
+
+    def _delete(self) -> None:
+        selected = self.copies.tree.selection()
+        if not selected:
+            self.status.set("Hãy chọn cuốn cần xóa.")
+            return
+        dialog = ConfirmDeleteDialog(self, item_type="cuốn sách")
+        self.wait_window(dialog)
+        if not dialog.confirmed:
+            return
+        try:
+            self.repository.delete_copy(int(selected[0]))
+        except ValueError as error:
+            dialogs.showerror("Không thể xóa", str(error), parent=self)
+            return
+        self._changed(f"Đã xóa cuốn số {selected[0]}.")
 
 
 class MemberWindow(tk.Toplevel):
@@ -313,7 +392,7 @@ class LoanWindow(tk.Toplevel):
         self.member_repository = MemberRepository(database_path)
         self.loan_repository = LoanRepository(database_path)
 
-        self.book_id_var = tk.StringVar()
+        self.copy_id_var = tk.StringVar()
         self.member_id_var = tk.StringVar()
         self.due_date_var = tk.StringVar(
             value=(date.today() + timedelta(days=14)).isoformat()
@@ -357,7 +436,7 @@ class LoanWindow(tk.Toplevel):
     def _build_checkout_card(self, parent: tk.Misc) -> tk.Frame:
         card = _card(parent)
         fields = (
-            ("Mã sách", self.book_id_var),
+            ("Mã cuốn", self.copy_id_var),
             ("Mã thành viên", self.member_id_var),
             ("Hạn trả (YYYY-MM-DD)", self.due_date_var),
         )
@@ -386,19 +465,19 @@ class LoanWindow(tk.Toplevel):
 
     def _checkout(self) -> None:
         try:
-            book_id = int(self.book_id_var.get().strip())
+            copy_id = int(self.copy_id_var.get().strip())
             member_id = int(self.member_id_var.get().strip())
         except ValueError:
             dialogs.showerror(
                 "Không thể cho mượn",
-                "Mã sách và mã thành viên phải là số.",
+                "Mã cuốn và mã thành viên phải là số.",
                 parent=self,
             )
             return
 
         try:
-            loan_id = self.loan_repository.checkout_book(
-                book_id,
+            loan_id = self.loan_repository.checkout_copy(
+                copy_id,
                 member_id,
                 self.due_date_var.get(),
             )
@@ -499,7 +578,7 @@ class LibraryApplication(tk.Tk):
         self._book_ids: list[int] = []
         self._has_placeholder = False
 
-        self.bind("<<DataChanged>>", lambda _event: self._refresh_totals())
+        self.bind("<<DataChanged>>", lambda _event: self._refresh_catalog())
         self.accounts = Accounts(self.database_path)
         self._show_form("login" if self.accounts.has_admin() else "setup")
 
@@ -547,7 +626,8 @@ class LibraryApplication(tk.Tk):
             title = _page_title(content, "Sách", "Tìm kiếm và quản lý danh mục sách")
             RoundedButton(title, "Xóa", self._delete_book, "danger").pack(side="right")
             RoundedButton(title, "Sửa", self._edit_book).pack(side="right", padx=dp(8))
-            RoundedButton(title, "Thêm", self._add_book, "primary").pack(side="right")
+            RoundedButton(title, "Các cuốn", self._open_copies).pack(side="right")
+            RoundedButton(title, "Thêm", self._add_book, "primary").pack(side="right", padx=dp(8))
             cards = (("Books", "Sách"), ("Members", "Thành viên"), ("On loan", "Đang mượn"),
                      ("Overdue", "Quá hạn"))
         else:
@@ -571,8 +651,8 @@ class LibraryApplication(tk.Tk):
         self.search_entry.bind("<Return>", lambda _event: self._search())
 
         columns = (
-            ("id", "Mã", 60), ("title", "Tên sách", 270), ("author", "Tác giả", 200),
-            ("isbn", "ISBN", 140), ("category", "Thể loại", 130),
+            ("id", "Mã", 60), ("title", "Tên sách", 285), ("author", "Tác giả", 200),
+            ("isbn", "ISBN", 140), ("category", "Thể loại", 130), ("copies", "Còn/Tổng", 110),
         )
         if not admin:
             columns = columns[:3] + (columns[4], ("availability", "Tình trạng", 120))
@@ -606,6 +686,17 @@ class LibraryApplication(tk.Tk):
                  font=FONT_BOLD, padx=dp(14)).pack(side="bottom", anchor="w")
         return sidebar
 
+    def _refresh_catalog(self) -> None:
+        """Reload books and totals after another window changed them, keeping the selection."""
+        if self.accounts.current is None:
+            return
+        selected = [self._book_ids[self.book_table.index(row)]
+                    for row in self.book_table.selection()]
+        self._load_books(self._get_search_query())
+        for row, book_id in zip(self.book_table.get_children(), self._book_ids):
+            if book_id in selected:
+                self.book_table.selection_set(row)
+
     def _refresh_totals(self) -> None:
         account = self.accounts.current
         if account is None:
@@ -622,7 +713,7 @@ class LibraryApplication(tk.Tk):
                     for loan in self.loan_repository.list_loans(member_id=account.member_id)]
         overdue = statuses.count("Overdue")
         self.totals.update_values({
-            "Books": totals["Books"], "Available": totals["Books"] - on_loan,
+            "Books": totals["Books"], "Available": sum(book.available > 0 for book in self.repository.list_books()),
             "My loans": statuses.count("Active") + overdue, "Overdue": overdue,
         })
 
@@ -635,7 +726,7 @@ class LibraryApplication(tk.Tk):
         if not dialogs.askyesno("Mượn sách", f"Mượn “{book.title}”?\nHạn trả: {due}", parent=self):
             return
         try:
-            self.loan_repository.checkout_book(book.id, reader.member_id, due)
+            self.loan_repository.borrow_book(book.id, reader.member_id, due)
         except ValueError as error:
             self._search()
             dialogs.showerror("Không thể mượn", str(error), parent=self)
@@ -707,14 +798,14 @@ class LibraryApplication(tk.Tk):
         if account is None:
             raise PermissionError("Hãy đăng nhập trước.")
         reader = account.role == "reader"
-        unavailable = self.loan_repository.borrowed_book_ids() if reader else set()
         books = self.repository.list_books(search)
         self._book_ids = [book.id for book in books]
-        rows = [(book.id, book.title, book.author, book.isbn, book.category) for book in books]
+        rows = [(book.id, book.title, book.author, book.isbn, book.category,
+                 f"{book.available}/{book.copies}") for book in books]
         if reader:
             rows = [
                 (book.id, book.title, book.author, book.category,
-                 "On loan" if book.id in unavailable else "Available")
+                 "Available" if book.available else "On loan")
                 for book in books
             ]
         self.books.set_rows(rows, "Không tìm thấy sách.")
@@ -744,6 +835,12 @@ class LibraryApplication(tk.Tk):
         item_index = self.book_table.index(selection[0])
         return self.repository.get_book(self._book_ids[item_index])
 
+    def _open_copies(self) -> None:
+        self.accounts.require("admin")
+        book = self._selected_book()
+        if book:
+            CopyWindow(self, self.repository, book)
+
     def _add_book(self) -> None:
         self.accounts.require("admin")
         BookForm(self, self._save_book)
@@ -767,12 +864,16 @@ class LibraryApplication(tk.Tk):
         author: str,
         isbn: str,
         category: str,
+        copies: str = "1",
     ) -> None:
         self.accounts.require("admin")
         if book_id is None:
-            self.repository.add_book(title, author, isbn, category)
+            if not copies.strip().isdecimal():
+                raise ValueError("Số cuốn phải là số từ 1 đến 100.")
+            book_id = self.repository.add_book(title, author, isbn, category, int(copies))
             self._load_books(self._get_search_query())
-            self._set_status("Đã lưu sách.")
+            codes = ", ".join(str(copy["id"]) for copy in self.repository.list_copies(book_id))
+            self._set_status(f"Đã lưu sách. Mã cuốn: {codes}.")
         elif self.repository.update_book(book_id, title, author, isbn, category):
             self._load_books(self._get_search_query())
             self._set_status("Đã cập nhật sách.")
@@ -790,9 +891,8 @@ class LibraryApplication(tk.Tk):
             return
         try:
             deleted = self.repository.delete_book(book.id)
-        except sqlite3.IntegrityError:
-            dialogs.showerror("Không thể xóa", "Sách này có lịch sử mượn nên không thể xóa.",
-                              parent=self)
+        except ValueError as error:
+            dialogs.showerror("Không thể xóa", str(error), parent=self)
             return
         if deleted:
             self._load_books(self._get_search_query())

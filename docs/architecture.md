@@ -29,12 +29,12 @@ flowchart TD
 
 1. The launcher loads the package from src. LibraryApplication initializes the repositories and selects first-admin setup or sign-in.
 2. Successful login stores the account in memory. The main window selects controls by role. Management callbacks check the role again. Sign-out clears the session and destroys open windows.
-3. Reader checkout takes the member ID from the session. Admin checkout takes IDs and the date from the form. Both call LoanRepository.checkout_book. It acquires a write transaction before checking availability.
+3. Reader checkout takes the member ID from the session. LoanRepository.borrow_book then picks the free copy with the lowest ID. Admin checkout takes a copy ID, a member ID and the date from the form and calls checkout_copy. Both acquire a write transaction before checking availability.
 4. A return updates only an open loan. Reports derive status from dates. Refresh queries the database again. Members and Checkout send a DataChanged event after a change, and the main window then recalculates its totals. Export reads the complete history independently of screen order.
 
 ## Failure boundaries
 
-Invalid inputs leave the form available for correction. SQLite restricts deletion of referenced records. The UI reports protected book deletions, and the member repository translates constraint errors into validation errors. CSV write errors do not change circulation records.
+Invalid inputs leave the form available for correction. SQLite restricts deletion of referenced records. The repositories translate constraint errors into validation errors, and the UI reports them. CSV write errors do not change circulation records.
 
 The database is local to a Windows profile. There is no API, server or cross-device synchronization. The application role controls do not protect a database file from direct access. See [schema and storage](database-design.md) and [verification](traceability-matrix.md).
 

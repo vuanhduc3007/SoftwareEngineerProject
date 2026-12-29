@@ -29,21 +29,22 @@ class LoanHistoryExportTests(unittest.TestCase):
         today = date.today()
         member_id = self.members.add_member("Alex Smith")
         titles = ("Active book", "Overdue book", "Returned book")
-        book_ids = [self.books.add_book(title, "Author") for title in titles]
+        book_ids = [self.books.add_book(title, "Author", copies=2) for title in titles]
+        copy_ids = [self.books.list_copies(book_id)[1]["id"] for book_id in book_ids]
         start = (today - timedelta(days=10)).isoformat()
         future = (today + timedelta(days=7)).isoformat()
         past = (today - timedelta(days=1)).isoformat()
 
-        active = self.loans.checkout_book(book_ids[0], member_id, future, start)
-        overdue = self.loans.checkout_book(book_ids[1], member_id, past, start)
-        returned = self.loans.checkout_book(book_ids[2], member_id, future, start)
+        active = self.loans.checkout_copy(copy_ids[0], member_id, future, start)
+        overdue = self.loans.checkout_copy(copy_ids[1], member_id, past, start)
+        returned = self.loans.checkout_copy(copy_ids[2], member_id, future, start)
         self.loans.return_loan(returned, today)
 
         self.assertEqual(export_loan_history(self.loans, self.destination), 3)
 
         def row(loan_id, index, due, return_date, status):
             return [
-                str(loan_id), str(book_ids[index]), titles[index],
+                str(loan_id), str(book_ids[index]), str(copy_ids[index]), titles[index],
                 str(member_id), "Alex Smith", start, due, return_date, status,
             ]
 
@@ -59,16 +60,16 @@ class LoanHistoryExportTests(unittest.TestCase):
 
     def test_export_preserves_vietnamese_text_commas_quotes_and_newlines(self):
         title = 'Lập trình "Python", tập 1\nTái bản'
-        book_id = self.books.add_book(title, "Tác giả")
+        self.books.add_book(title, "Tác giả")
         member_id = self.members.add_member("Nguyễn Văn Ánh")
-        self.loans.checkout_book(book_id, member_id, date.today())
+        self.loans.checkout_copy(1, member_id, date.today())
 
         export_loan_history(self.loans, self.destination)
 
         self.assertTrue(self.destination.read_bytes().startswith(b"\xef\xbb\xbf"))
         rows = self.read_rows()
         self.assertEqual(len(rows), 2)
-        self.assertEqual((rows[1][2], rows[1][4]), (title, "Nguyễn Văn Ánh"))
+        self.assertEqual((rows[1][3], rows[1][5]), (title, "Nguyễn Văn Ánh"))
 
     def test_export_replaces_an_existing_file(self):
         self.destination.write_text("old content\n" * 50, encoding="utf-8")
