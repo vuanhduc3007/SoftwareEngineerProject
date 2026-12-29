@@ -25,7 +25,7 @@ As a presenter, I need a library that already holds books and members without en
 | UI-09 | Open each window on a 1366×768 display, then at its minimum size. | The window fits the screen, no label, button or input is cut off, and every table column stays visible. On Windows, text is sharp at 125% and 150% scaling. |
 | UI-10 | Open every window as each role, and trigger each message. | Titles, labels, buttons, column headings, statuses, status-bar text, validation errors and confirmation buttons are in Vietnamese. |
 | UI-11 | On Windows, use a Vietnamese keyboard to type a name, title or search text. | The unfinished word appears at the cursor in the same font and size as finished text. |
-| UI-12 | On Windows, use a Vietnamese keyboard to type an email address or a password. | The keys are entered exactly as pressed, so “as” does not become “á”. No password character is ever shown unmasked. |
+| UI-12 | On Windows, use a Vietnamese keyboard to type an email address, a password or the number of copies. | The keys are entered exactly as pressed, so “as” does not become “á”. No password character is ever shown unmasked. |
 | SD-01 | Run the sample data tool on a library with no books and no members. | It adds 20 books and 10 members and reports both counts. Accounts are unchanged and no loan is created. |
 | SD-02 | Run the tool when any book or member exists. | It changes nothing and explains why. |
 | SD-03 | Inspect the sample members. | Names are invented, email addresses use example.com, and phone numbers are placeholders. |
