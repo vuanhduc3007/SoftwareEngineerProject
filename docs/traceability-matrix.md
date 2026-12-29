@@ -118,7 +118,7 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | MG-02, MG-03 | _separate_copies | test_upgrade_keeps_codes_loans_and_accounts |
 | MG-04 | _separate_copies | test_upgrade_saves_the_old_library_once and test_failed_upgrade_leaves_the_library_unchanged |
 
-The full suite ran 72 tests on Linux with Python 3.12, all passed. The version with copies has not yet run on Windows.
+The full suite ran 72 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed.
 
 ## Documentation
 
