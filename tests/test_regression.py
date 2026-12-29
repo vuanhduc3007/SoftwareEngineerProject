@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from library_management.app import BookForm, LibraryApplication, LoanWindow, MemberWindow
 from library_management.database import connection_scope
+from library_management.widgets import DataTable
 
 
 class ApplicationRegressionTests(unittest.TestCase):
@@ -20,7 +21,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.database_path = self.folder / "library.db"
 
         # Replace blocking dialogs; tests check how they were called.
-        for name in ("messagebox", "filedialog", "ConfirmDeleteDialog"):
+        for name in ("dialogs", "filedialog", "ConfirmDeleteDialog"):
             patcher = patch(f"library_management.app.{name}")
             setattr(self, name, patcher.start())
             self.addCleanup(patcher.stop)
@@ -105,7 +106,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.app.accounts.register("Admin", "second@example.org", "password1", admin=True)
         self.select_book(book)
-        self.messagebox.askyesno.return_value = True
+        self.dialogs.askyesno.return_value = True
         self.app._borrow()
         self.assertIn(book, self.app.loan_repository.borrowed_book_ids())
         self.assertEqual(self.app.loan_repository.list_loans(reader.member_id)[0]["book_id"], book)
@@ -160,7 +161,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         loans._return()
         self.select_book(book)
         self.app._delete_book()
-        self.assertEqual(self.messagebox.showerror.call_args.args[0], "Delete failed")
+        self.assertEqual(self.dialogs.showerror.call_args.args[0], "Không thể xóa")
         self.assertIsNotNone(self.app.loan_repository.list_loans(member)[0]["return_date"])
 
     def test_full_workflow_persists_and_exports_after_restart(self):
@@ -168,12 +169,12 @@ class ApplicationRegressionTests(unittest.TestCase):
         member_id = self.add_member()
         loans = self.open_loans()
         self.checkout(loans, book_id, member_id)
-        self.assertEqual(self.rows(loans.loan_table)[0][-1], "Active")
+        self.assertEqual(self.rows(loans.loan_table)[0][-1], "Đang mượn")
 
         loans._return()
-        self.assertEqual(self.rows(loans.loan_table)[0][-1], "Returned")
+        self.assertEqual(self.rows(loans.loan_table)[0][-1], "Đã trả")
         self.checkout(loans, book_id, member_id)
-        self.messagebox.showerror.assert_not_called()
+        self.dialogs.showerror.assert_not_called()
 
         self.close_app()
         self.open_app()
@@ -193,7 +194,7 @@ class ApplicationRegressionTests(unittest.TestCase):
                 (
                     row["Loan ID"], row["Book title"], row["Member name"],
                     row["Checkout date"], row["Due date"], row["Return date"],
-                    row["Status"],
+                    DataTable.STATUS_LABELS[row["Status"]],
                 )
                 for row in exported
             ],
@@ -203,19 +204,19 @@ class ApplicationRegressionTests(unittest.TestCase):
             [(row["Due date"], row["Return date"], row["Status"]) for row in exported],
             [(due, today, "Returned"), (due, "", "Active")],
         )
-        self.assertIn("Exported 2 loan(s)", loans.status_var.get())
+        self.assertIn("Đã xuất 2 lượt mượn", loans.status_var.get())
 
     def test_book_required_fields(self):
         """AC-02: the form must stay open and show the invalid field."""
         form = BookForm(self.app, self.app._save_book)
-        for title, author, field in (("  ", "An", "Title"), ("Book", "", "Author")):
+        for title, author, field in (("  ", "An", "tên sách"), ("Book", "", "tác giả")):
             with self.subTest(field=field):
-                self.messagebox.reset_mock()
+                self.dialogs.reset_mock()
                 form.title_var.set(title)
                 form.author_var.set(author)
                 form._save()
-                self.messagebox.showerror.assert_called_once()
-                self.assertIn(field, self.messagebox.showerror.call_args.args[1])
+                self.dialogs.showerror.assert_called_once()
+                self.assertIn(field, self.dialogs.showerror.call_args.args[1])
                 self.assertTrue(form.winfo_exists())
                 self.assertEqual(self.app.repository.list_books(), [])
 
@@ -226,7 +227,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.app.search_var.set("absent-title")
         self.app._search()
         self.assertEqual(self.rows(self.app.book_table), [])
-        self.assertEqual(self.app.books.empty_label.cget("text"), "No books found.")
+        self.assertEqual(self.app.books.empty_label.cget("text"), "Không tìm thấy sách.")
         self.app._clear_search()
         self.assertEqual(self.app._book_ids, [book_id])
 
@@ -276,8 +277,8 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.checkout(loans, book_id, member_id)
         self.checkout(loans, book_id, member_id)
 
-        self.messagebox.showerror.assert_called_once_with(
-            "Invalid checkout", "Book is currently unavailable.", parent=loans
+        self.dialogs.showerror.assert_called_once_with(
+            "Không thể cho mượn", "Sách này đang được mượn.", parent=loans
         )
         self.assertEqual(len(self.rows(loans.loan_table)), 1)
 
@@ -288,7 +289,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         members.table.selection_set(str(member_id))
         members._delete()
 
-        self.messagebox.showerror.assert_called_once()
+        self.dialogs.showerror.assert_called_once()
         self.assertIsNotNone(self.app.member_repository.get_member(member_id))
 
     def test_book_with_loan_history_shows_error_when_deleted(self):
@@ -297,7 +298,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.select_book(book_id)
         self.app._delete_book()
 
-        self.messagebox.showerror.assert_called_once()
+        self.dialogs.showerror.assert_called_once()
         self.assertIsNotNone(self.app.repository.get_book(book_id))
 
     def test_reports_match_saved_records_and_export(self):
@@ -332,28 +333,29 @@ class ApplicationRegressionTests(unittest.TestCase):
                 for row in csv.DictReader(csv_file)
             }
         self.assertEqual(
-            exported, {(row[0], row[1], row[-1]) for row in self.rows(reports.loan_table)}
+            {(loan, title, DataTable.STATUS_LABELS[status]) for loan, title, status in exported},
+            {(row[0], row[1], row[-1]) for row in self.rows(reports.loan_table)}
         )
         self.assertEqual({status for _, _, status in exported}, {"Active", "Overdue", "Returned"})
 
     def test_export_handles_empty_history_cancel_and_unwritable_file(self):
         loans = self.open_loans()
         loans._export_csv()
-        self.messagebox.showinfo.assert_called_once()
+        self.dialogs.showinfo.assert_called_once()
         self.filedialog.asksaveasfilename.assert_not_called()
 
         self.checkout(loans, self.add_book(), self.add_member())
         self.filedialog.asksaveasfilename.return_value = ""
         loans._export_csv()
         self.assertEqual(list(self.folder.glob("*.csv")), [])
-        self.messagebox.showerror.assert_not_called()
+        self.dialogs.showerror.assert_not_called()
 
         self.filedialog.asksaveasfilename.return_value = str(
             self.folder / "missing-folder" / "history.csv"
         )
         loans._export_csv()
-        self.messagebox.showerror.assert_called_once()
-        self.assertEqual(self.messagebox.showerror.call_args.args[0], "Export failed")
+        self.dialogs.showerror.assert_called_once()
+        self.assertEqual(self.dialogs.showerror.call_args.args[0], "Không thể xuất")
 
 
 if __name__ == "__main__":

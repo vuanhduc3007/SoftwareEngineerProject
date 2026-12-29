@@ -38,13 +38,13 @@ class LoanRepositoryTests(unittest.TestCase):
         member_id = self.members.add_member("Alex Smith")
         due_date = (date.today() + timedelta(days=7)).isoformat()
 
-        with self.assertRaisesRegex(ValueError, "Member is not found"):
+        with self.assertRaisesRegex(ValueError, "Không tìm thấy thành viên"):
             self.loans.checkout_book(book_id, 999, due_date)
-        with self.assertRaisesRegex(ValueError, "Book is not found"):
+        with self.assertRaisesRegex(ValueError, "Không tìm thấy sách"):
             self.loans.checkout_book(999, member_id, due_date)
 
         self.loans.checkout_book(book_id, member_id, due_date)
-        with self.assertRaisesRegex(ValueError, "Book is currently unavailable"):
+        with self.assertRaisesRegex(ValueError, "đang được mượn"):
             self.loans.checkout_book(book_id, member_id, due_date)
 
     def test_checkout_rejects_missing_invalid_and_past_due_dates(self):
@@ -53,7 +53,7 @@ class LoanRepositoryTests(unittest.TestCase):
 
         for due_date in ("", "not-a-date", (date.today() - timedelta(days=1)).isoformat()):
             with self.subTest(due_date=due_date):
-                with self.assertRaisesRegex(ValueError, "Due date"):
+                with self.assertRaisesRegex(ValueError, "[Hh]ạn trả"):
                     self.loans.checkout_book(book_id, member_id, due_date)
 
     def test_return_updates_loan_and_makes_book_available_once(self):

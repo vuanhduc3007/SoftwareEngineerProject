@@ -35,22 +35,22 @@ class Accounts:
         email = email.strip().casefold()
         name = name.strip()
         if not name or len(name) > 100:
-            raise ValueError("Enter a name of up to 100 characters.")
+            raise ValueError("Nhập họ tên, tối đa 100 ký tự.")
         if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", email):
-            raise ValueError("Enter a valid email address.")
+            raise ValueError("Nhập địa chỉ email hợp lệ.")
         if len(password) < 8 or not password.strip():
-            raise ValueError("Use at least 8 characters for your password.")
+            raise ValueError("Mật khẩu cần ít nhất 8 ký tự.")
         salt = secrets.token_bytes(16)
         digest = _digest(password, salt)
         with connection_scope(self.path) as db:
             db.execute("BEGIN IMMEDIATE")
             initialized = db.execute("SELECT 1 FROM accounts WHERE role='admin'").fetchone()
             if admin and initialized and not (self.current and self.current.role == "admin"):
-                raise PermissionError("Sign in as an administrator first.")
+                raise PermissionError("Hãy đăng nhập bằng tài khoản quản trị viên trước.")
             if not admin and not initialized:
-                raise ValueError("Set up the first administrator first.")
+                raise ValueError("Hãy tạo quản trị viên đầu tiên trước.")
             if db.execute("SELECT 1 FROM accounts WHERE email=?", (email,)).fetchone():
-                raise ValueError("This email is already registered.")
+                raise ValueError("Email này đã được đăng ký.")
             member_id = None
             if not admin:
                 member_id = db.execute(
@@ -69,7 +69,7 @@ class Accounts:
             ).fetchone()
         digest = _digest(password, row["salt"] if row else bytes(16))
         if not row or not hmac.compare_digest(row["digest"], digest):
-            raise ValueError("Incorrect email or password.")
+            raise ValueError("Email hoặc mật khẩu không đúng.")
         self.current = Account(row["email"], row["name"], row["role"], row["member_id"])
 
     def logout(self):
@@ -77,5 +77,5 @@ class Accounts:
 
     def require(self, role):
         if not self.current or self.current.role != role:
-            raise PermissionError("Access denied.")
+            raise PermissionError("Bạn không có quyền thực hiện thao tác này.")
         return self.current

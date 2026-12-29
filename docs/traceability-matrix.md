@@ -76,7 +76,7 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 ## [Interface and sample data](specs/008-user-interface.md)
 
-[Theme](../src/library_management/theme.py) · [Widgets](../src/library_management/widgets.py) · [Application](../src/library_management/app.py) · [Sample data](../src/library_management/sample_data.py) · [Interface tests](../tests/test_interface.py) · [Sample data tests](../tests/test_sample_data.py)
+[Theme](../src/library_management/theme.py) · [Widgets](../src/library_management/widgets.py) · [Dialogs](../src/library_management/dialogs.py) · [Input method](../src/library_management/ime.py) · [Application](../src/library_management/app.py) · [Sample data](../src/library_management/sample_data.py) · [Interface tests](../tests/test_interface.py) · [Sample data tests](../tests/test_sample_data.py)
 
 | Criteria | Implementation | Evidence and limits |
 |---|---|---|
@@ -89,11 +89,14 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | UI-07 | RoundedButton, NavItem | test_buttons_work_from_the_keyboard and test_return_on_cancel_does_not_delete |
 | UI-08 | theme colors | test_text_contrast |
 | UI-09 | fit_window, DataTable._fit_columns, enable_high_dpi | test_windows_fit_screen_and_show_every_column. Linux screenshots at 1366×768, at minimum size and at 150% showed no clipping. Sharpness on Windows needs a manual check. |
+| UI-10 | app.py, signin.py, dialogs.py, DataTable.STATUS_LABELS | test_windows_are_in_vietnamese, test_messages_are_in_vietnamese and test_message_dialogs |
+| UI-11 | configure_input | test_only_email_and_password_style_fields_take_exact_keys and test_focus_configures_the_input_method. Check the visible result with a Vietnamese keyboard on Windows. |
+| UI-12 | configure_input, RoundedEntry.exact_keys | Same tests and manual check as UI-11. |
 | SD-01 | add_sample_data | test_fills_empty_library_and_keeps_accounts |
 | SD-02 | add_sample_data | test_changes_nothing_when_a_book_or_member_exists |
 | SD-03 | BOOKS, MEMBERS | test_sample_records_are_placeholders_with_valid_isbns |
 
-The full suite ran 52 tests on Linux with Python 3.12, all passed. It has not yet run on Windows with the new interface.
+The full suite ran 57 tests on Linux with Python 3.12, all passed. It has not yet run on Windows with the new interface.
 
 ## Documentation
 

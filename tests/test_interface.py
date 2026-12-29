@@ -1,5 +1,7 @@
 """Checks for docs/specs/008-user-interface.md."""
 
+import ast
+import sys
 import tempfile
 import tkinter as tk
 import unittest
@@ -7,11 +9,12 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from library_management import dialogs
 from library_management.app import (
     BookForm, ConfirmDeleteDialog, LibraryApplication, LoanWindow, MemberWindow,
 )
 from library_management.theme import COLOR_BG, COLOR_ROW_ALT, COLOR_ROW_SELECTED, COLOR_TEXT
-from library_management.widgets import DataTable, NavItem, RoundedButton
+from library_management.widgets import DataTable, NavItem, RoundedButton, RoundedEntry
 
 
 def walk(widget):
@@ -36,7 +39,7 @@ class InterfaceTests(unittest.TestCase):
     def setUp(self):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
-        for name in ("messagebox", "filedialog"):
+        for name in ("dialogs", "filedialog"):
             patcher = patch(f"library_management.app.{name}")
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -77,11 +80,12 @@ class InterfaceTests(unittest.TestCase):
     def test_sidebar_matches_role(self):
         """UI-01"""
         self.assertEqual(
-            self.nav(), ["Books", "Checkout", "Members", "Reports", "Add admin", "Sign out"])
+            self.nav(), ["Sách", "Mượn trả", "Thành viên", "Báo cáo", "Thêm quản trị viên", "Đăng xuất"])
         self.sign_in("reader")
-        self.assertEqual(self.nav(), ["Books", "My loans", "Sign out"])
+        self.assertEqual(self.nav(), ["Sách", "Lịch sử mượn", "Đăng xuất"])
         texts = [w.cget("text") for w in walk(self.app) if w.winfo_class() == "Label"]
-        self.assertEqual(texts.count("Reader"), 2)  # name and role
+        self.assertIn("Reader", texts)
+        self.assertIn("Độc giả", texts)
 
     def test_totals_match_role(self):
         """UI-02"""
@@ -127,7 +131,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(
             values,
             {"Books": 6, "Members": 2, "Loans": len(statuses),
-             **{name: statuses.count(name) for name in ("Active", "Overdue", "Returned")}},
+             **{name: statuses.count(DataTable.STATUS_LABELS[name]) for name in ("Active", "Overdue", "Returned")}},
         )
 
     def test_status_is_text_with_supporting_color(self):
@@ -135,28 +139,28 @@ class InterfaceTests(unittest.TestCase):
         self.add_loans()
         tree = LoanWindow(self.app, self.path).loan_table
         seen = {tree.set(row, "status"): tree.item(row, "tags")[0] for row in tree.get_children()}
-        self.assertEqual(seen, {name: name for name in ("Active", "Overdue", "Returned")})
-        colors = {name: str(tree.tag_configure(name, "foreground")) for name in seen}
+        self.assertEqual(seen, {"Đang mượn": "Active", "Quá hạn": "Overdue", "Đã trả": "Returned"})
+        colors = {tag: str(tree.tag_configure(tag, "foreground")) for tag in seen.values()}
         self.assertEqual(colors["Active"], "")
         self.assertEqual(colors["Overdue"], DataTable.STATUS_COLORS["Overdue"])
         self.assertNotEqual(colors["Overdue"], colors["Returned"])
         self.sign_in("reader")
         tree = self.app.book_table
         self.assertEqual({tree.set(row, "availability") for row in tree.get_children()},
-                         {"Available", "On loan"})
+                         {"Có sẵn", "Đang mượn"})
 
     def test_empty_message_appears_only_without_rows(self):
         """UI-06"""
         tables = [
-            (self.app.books, "No books found."),
-            (LoanWindow(self.app, self.path).loans, "No loan history found."),
-            (LoanWindow(self.app, self.path, reports=True).loans, "No loan history found."),
+            (self.app.books, "Không tìm thấy sách."),
+            (LoanWindow(self.app, self.path).loans, "Chưa có lượt mượn nào."),
+            (LoanWindow(self.app, self.path, reports=True).loans, "Chưa có lượt mượn nào."),
         ]
         members = MemberWindow(self.app, self.app.member_repository)
         members._on_search_focus_in()
         members.query.set("absent")
         members._refresh()
-        tables.append((members.members, "No members found."))
+        tables.append((members.members, "Không tìm thấy thành viên."))
         for table, message in tables:
             with self.subTest(message=message):
                 self.assertEqual(table.empty_label.cget("text"), message)
@@ -167,7 +171,7 @@ class InterfaceTests(unittest.TestCase):
         self.sign_in("reader")
         self.app._my_loans()
         window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel))
-        self.assertEqual(window.loans.empty_label.cget("text"), "No loans yet.")
+        self.assertEqual(window.loans.empty_label.cget("text"), "Bạn chưa mượn sách nào.")
 
     def test_buttons_work_from_the_keyboard(self):
         """UI-07"""
@@ -186,7 +190,7 @@ class InterfaceTests(unittest.TestCase):
                     self.assertEqual(calls, [1])
         for widget in walk(self.app):
             if isinstance(widget, RoundedButton) or (
-                isinstance(widget, NavItem) and widget.cget("text") != "Books"
+                isinstance(widget, NavItem) and widget.cget("text") != "Sách"
             ):
                 self.assertEqual(int(widget.cget("takefocus")), 1)
 
@@ -195,7 +199,7 @@ class InterfaceTests(unittest.TestCase):
         dialog = ConfirmDeleteDialog(self.app)
         self.app.update()
         buttons = [w for w in walk(dialog) if isinstance(w, RoundedButton)]
-        cancel = next(button for button in buttons if button._text == "Cancel")
+        cancel = next(button for button in buttons if button._text == "Hủy")
         cancel.focus_force()
         self.app.update()
         cancel.event_generate("<Return>")
@@ -245,6 +249,111 @@ class InterfaceTests(unittest.TestCase):
         for foreground, background in sorted(pairs):
             with self.subTest(foreground=foreground, background=background):
                 self.assertGreaterEqual(contrast(foreground, background), 4.5)
+
+    def visible_texts(self):
+        for widget in walk(self.app):
+            kind = widget.winfo_class()
+            if kind in ("Tk", "Toplevel"):
+                yield widget.title()
+            elif isinstance(widget, RoundedButton):
+                yield widget._text
+            elif kind == "Label":
+                yield widget.cget("text")
+            elif kind == "Treeview":
+                yield from (widget.heading(key, "text") for key in widget["columns"])
+
+    def test_windows_are_in_vietnamese(self):
+        """UI-10"""
+        # The sample names are data. Email and ISBN are the same in Vietnamese.
+        allowed = {"", "Email", "ISBN", "Admin", "Reader"}
+
+        def check(window):
+            for text in set(self.visible_texts()) - allowed:
+                if any(character.isalpha() for character in text):
+                    with self.subTest(window=window, text=text):
+                        self.assertFalse(text.isascii())
+
+        LoanWindow(self.app, self.path)
+        LoanWindow(self.app, self.path, reports=True)
+        MemberWindow(self.app, self.app.member_repository)
+        BookForm(self.app, self.app._save_book)
+        ConfirmDeleteDialog(self.app)
+        self.app._new_admin()
+        check("admin")
+        self.sign_in("reader")
+        self.app._my_loans()
+        check("reader")
+        for mode in ("login", "reader", "setup"):
+            self.app._show_form(mode)
+            check(mode)
+
+    def test_messages_are_in_vietnamese(self):
+        """UI-10: covers messages that are hard to trigger, by reading the source."""
+        source = Path(sys.modules["library_management.app"].__file__).parent
+        found = 0
+        for path in source.glob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                call = node.exc if isinstance(node, ast.Raise) else node
+                if not isinstance(call, ast.Call):
+                    continue
+                name = ast.unparse(call.func)
+                if not (isinstance(node, ast.Raise) or name.startswith("dialogs.")
+                        or name.endswith(("_set_status", "status.set"))):
+                    continue
+                for argument in call.args:
+                    if not isinstance(argument, (ast.Constant, ast.JoinedStr)):
+                        continue
+                    parts = getattr(argument, "values", [argument])
+                    text = "".join(part.value for part in parts if isinstance(part, ast.Constant))
+                    found += 1
+                    with self.subTest(file=path.name, line=node.lineno, text=text):
+                        self.assertFalse(text.isascii())
+        self.assertGreater(found, 40)
+
+    def test_message_dialogs(self):
+        """UI-10: Vietnamese buttons, the right answer, and forms stay modal."""
+        form = BookForm(self.app, self.app._save_book)
+        self.app.update()
+        for button, expected in (("Đồng ý", True), ("Hủy", False)):
+            def press():
+                dialog = next(w for w in form.winfo_children() if isinstance(w, tk.Toplevel))
+                next(w for w in walk(dialog)
+                     if isinstance(w, RoundedButton) and w._text == button)._command()
+
+            self.app.after(50, press)
+            self.assertIs(dialogs.askyesno("Hỏi", "Tiếp tục?", parent=form), expected)
+            self.assertEqual(self.app.grab_current(), form)
+
+    def test_only_email_and_password_style_fields_take_exact_keys(self):
+        """UI-11, UI-12"""
+        def exact(form):
+            return {key: entry.master.exact_keys for key, entry in form.fields.items()}
+
+        self.app._show_form("login")
+        self.assertEqual(exact(self.app.form), {"email": True, "password": True})
+        self.app._show_form("reader")
+        self.assertEqual(exact(self.app.form),
+                         {"name": False, "email": True, "password": True, "confirm": True})
+        for key in ("password", "confirm"):
+            self.assertEqual(self.app.form.fields[key].cget("show"), "\u2022")
+        self.sign_in("admin")
+        members = MemberWindow(self.app, self.app.member_repository)
+        book = BookForm(self.app, self.app._save_book)
+        self.assertFalse(self.app.search_entry.master.exact_keys)
+        self.assertFalse(members.search_entry.master.exact_keys)
+        self.assertFalse(members.name_entry.master.exact_keys)
+        self.assertFalse(any(w.exact_keys for w in walk(book) if isinstance(w, RoundedEntry)))
+
+    def test_focus_configures_the_input_method(self):
+        """UI-11, UI-12"""
+        self.app._show_form("reader")
+        with patch("library_management.widgets.configure_input") as configure:
+            for key, exact_keys in (("name", False), ("password", True)):
+                entry = self.app.form.fields[key]
+                self.app.update()
+                entry.focus_force()
+                self.app.update()
+                configure.assert_called_with(entry, exact_keys=exact_keys)
 
 
 if __name__ == "__main__":

@@ -6,18 +6,20 @@ import sqlite3
 import tkinter as tk
 from datetime import date, timedelta
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import filedialog
 
+from . import dialogs
 from .accounts import Accounts
 from .books import Book, BookRepository
 from .database import default_database_path
+from .dialogs import MessageDialog
 from .exports import export_loan_history
 from .loans import LoanRepository
 from .members import MemberRepository
 from .reports import dashboard_counts, loan_report
 from .signin import AccountForm
 from .theme import (
-    COLOR_BG, COLOR_BORDER, COLOR_DANGER, COLOR_MUTED, COLOR_PAGE, COLOR_PRIMARY,
+    COLOR_BG, COLOR_BORDER, COLOR_MUTED, COLOR_PAGE,
     COLOR_SIDEBAR, COLOR_SIDEBAR_TEXT, COLOR_SURFACE, COLOR_TEXT, FONT, FONT_BOLD,
     FONT_SECTION, FONT_SMALL, FONT_TITLE, center_on_parent, configure_styles, dp,
     enable_high_dpi, fit_window,
@@ -25,13 +27,13 @@ from .theme import (
 from .widgets import DataTable, NavItem, RoundedButton, RoundedEntry, StatCards
 
 LOAN_COLUMNS = (
-    ("id", "Loan ID", 90),
-    ("book", "Book", 230),
-    ("member", "Member", 180),
-    ("checkout", "Checkout", 110),
-    ("due", "Due", 110),
-    ("returned", "Returned", 110),
-    ("status", "Status", 100),
+    ("id", "Mã mượn", 90),
+    ("book", "Sách", 230),
+    ("member", "Thành viên", 180),
+    ("checkout", "Ngày mượn", 110),
+    ("due", "Hạn trả", 110),
+    ("returned", "Ngày trả", 110),
+    ("status", "Trạng thái", 110),
 )
 
 
@@ -65,7 +67,7 @@ class BookForm(tk.Toplevel):
         super().__init__(parent)
         self._on_save = on_save
         self._book = book
-        self.title("Edit Book" if book else "Add Book")
+        self.title("Sửa sách" if book else "Thêm sách")
         self.configure(bg=COLOR_BG)
         self.resizable(False, False)
         self.transient(parent)
@@ -81,10 +83,10 @@ class BookForm(tk.Toplevel):
         tk.Label(content, text=self.title(), bg=COLOR_BG, fg=COLOR_TEXT,
                  font=FONT_SECTION).pack(anchor="w", pady=(0, dp(6)))
         fields = (
-            ("Title *", self.title_var),
-            ("Author *", self.author_var),
+            ("Tên sách *", self.title_var),
+            ("Tác giả *", self.author_var),
             ("ISBN", self.isbn_var),
-            ("Category", self.category_var),
+            ("Thể loại", self.category_var),
         )
         for index, (label, variable) in enumerate(fields):
             tk.Label(content, text=label, bg=COLOR_BG, fg=COLOR_TEXT, font=FONT).pack(
@@ -94,13 +96,13 @@ class BookForm(tk.Toplevel):
             if index == 0:
                 self._first_entry = field.entry
 
-        tk.Label(content, text="* required. Missing values are not saved.", bg=COLOR_BG,
+        tk.Label(content, text="* Bắt buộc. Sách thiếu thông tin này sẽ không được lưu.", bg=COLOR_BG,
                  fg=COLOR_MUTED, font=FONT_SMALL).pack(anchor="w", pady=(dp(12), dp(16)))
 
         buttons = tk.Frame(content, bg=COLOR_BG)
         buttons.pack(anchor="e")
-        RoundedButton(buttons, "Save", self._save, "primary").pack(side="left", padx=(0, dp(8)))
-        RoundedButton(buttons, "Cancel", self.destroy).pack(side="left")
+        RoundedButton(buttons, "Lưu", self._save, "primary").pack(side="left", padx=(0, dp(8)))
+        RoundedButton(buttons, "Hủy", self.destroy).pack(side="left")
 
         self.protocol("WM_DELETE_WINDOW", self.destroy)
         self.bind("<Return>", lambda _event: self._save())
@@ -118,56 +120,23 @@ class BookForm(tk.Toplevel):
             )
             self._on_save(self._book.id if self._book else None, *values)
         except ValueError as error:
-            messagebox.showerror("Invalid book", str(error), parent=self)
+            dialogs.showerror("Thông tin sách chưa hợp lệ", str(error), parent=self)
             return
         self.destroy()
 
 
-class ConfirmDeleteDialog(tk.Toplevel):
-    def __init__(self, parent: tk.Misc, item_type: str = "book") -> None:
-        super().__init__(parent)
-        self.confirmed = False
-
-        self.title("Confirm delete")
-        self.configure(bg=COLOR_BG)
-        self.resizable(False, False)
-        self.transient(parent)
-        self.grab_set()
-
-        body = tk.Frame(self, bg=COLOR_BG, padx=dp(28), pady=dp(22))
-        body.pack(fill="both", expand=True)
-        tk.Label(body, text="Confirm delete", bg=COLOR_BG, fg=COLOR_TEXT,
-                 font=FONT_SECTION).pack(anchor="w")
-        tk.Label(body, text=f"Delete this {item_type}? This cannot be undone.", bg=COLOR_BG,
-                 fg=COLOR_TEXT, font=FONT).pack(anchor="w", pady=(dp(8), dp(24)))
-        buttons = tk.Frame(body, bg=COLOR_BG)
-        buttons.pack(anchor="e")
-        RoundedButton(buttons, "Delete", self._confirm, "danger").pack(
-            side="left", padx=(dp(100), dp(8)))
-        RoundedButton(buttons, "Cancel", self._cancel).pack(side="left")
-
-        self.protocol("WM_DELETE_WINDOW", self._cancel)
-        self.bind("<Escape>", lambda _event: self._cancel())
-        self.bind("<Return>", lambda _event: self._confirm())
-
-        center_on_parent(self, parent)
-        self.focus_set()
-
-    def _confirm(self) -> None:
-        self.confirmed = True
-        self.destroy()
-
-    def _cancel(self) -> None:
-        self.confirmed = False
-        self.destroy()
+class ConfirmDeleteDialog(MessageDialog):
+    def __init__(self, parent: tk.Misc, item_type: str = "sách") -> None:
+        super().__init__(parent, "Xác nhận xóa", f"Xóa {item_type} này? Không thể hoàn tác.",
+                         "Xóa", "Hủy", danger=True)
 
 
 class MemberWindow(tk.Toplevel):
-    SEARCH_PLACEHOLDER = "name, ID"
+    SEARCH_PLACEHOLDER = "Nhập họ tên hoặc mã thành viên"
 
     def __init__(self, parent: tk.Misc, repository: MemberRepository) -> None:
         super().__init__(parent)
-        self.title("Members")
+        self.title("Thành viên")
         fit_window(self, 900, 640, 760, 540)
         self.configure(bg=COLOR_PAGE)
         self.transient(parent)
@@ -176,7 +145,7 @@ class MemberWindow(tk.Toplevel):
         self.status = tk.StringVar(self)
         self.fields = [tk.StringVar(self) for _ in range(3)]
         self.editing_id: int | None = None
-        self.form_title = tk.StringVar(self, value="Add member")
+        self.form_title = tk.StringVar(self, value="Thêm thành viên")
 
         _status_bar(self, self.status).pack(side="bottom", fill="x")
         content = tk.Frame(self, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
@@ -184,16 +153,16 @@ class MemberWindow(tk.Toplevel):
         content.columnconfigure(0, weight=1)
         content.rowconfigure(2, weight=1)
 
-        title = _page_title(content, "Members", "Find, add and update the people who borrow books")
+        title = _page_title(content, "Thành viên", "Tìm, thêm và cập nhật người mượn sách")
         title.grid(row=0, column=0, sticky="ew", pady=(0, dp(16)))
-        RoundedButton(title, "Delete", self._delete, "danger").pack(side="right")
-        RoundedButton(title, "Edit", self._edit).pack(side="right", padx=dp(8))
-        RoundedButton(title, "Add", self._reset_form, "primary").pack(side="right")
+        RoundedButton(title, "Xóa", self._delete, "danger").pack(side="right")
+        RoundedButton(title, "Sửa", self._edit).pack(side="right", padx=dp(8))
+        RoundedButton(title, "Thêm", self._reset_form, "primary").pack(side="right")
 
         search = tk.Frame(content, bg=COLOR_PAGE)
         search.grid(row=1, column=0, sticky="ew", pady=(0, dp(12)))
-        RoundedButton(search, "Clear", self._clear_search).pack(side="right")
-        RoundedButton(search, "Search", self._refresh, "primary").pack(
+        RoundedButton(search, "Bỏ lọc", self._clear_search).pack(side="right")
+        RoundedButton(search, "Tìm kiếm", self._refresh, "primary").pack(
             side="right", padx=dp(8))
         search_box = RoundedEntry(search, textvariable=self.query)
         search_box.pack(side="left", fill="x", expand=True)
@@ -204,7 +173,8 @@ class MemberWindow(tk.Toplevel):
         self.search_entry.bind("<Return>", lambda _event: self._refresh())
 
         self.members = DataTable(content, (
-            ("id", "ID", 60), ("name", "Name", 230), ("email", "Email", 260), ("phone", "Phone", 150),
+            ("id", "Mã", 60), ("name", "Họ tên", 230), ("email", "Email", 260),
+            ("phone", "Số điện thoại", 150),
         ))
         self.members.grid(row=2, column=0, sticky="nsew")
         self.table = self.members.tree
@@ -213,16 +183,16 @@ class MemberWindow(tk.Toplevel):
         form.grid(row=3, column=0, sticky="ew", pady=(dp(16), 0))
         tk.Label(form, textvariable=self.form_title, bg=COLOR_BG, fg=COLOR_TEXT,
                  font=FONT_BOLD).grid(row=0, column=0, columnspan=3, sticky="w")
-        for column, (label, variable) in enumerate(zip(("Name *", "Email", "Phone"), self.fields)):
+        for column, (label, variable) in enumerate(zip(("Họ tên *", "Email", "Số điện thoại"), self.fields)):
             form.columnconfigure(column, weight=1, uniform="member_fields")
             tk.Label(form, text=label, bg=COLOR_BG, fg=COLOR_TEXT, font=FONT_SMALL).grid(
                 row=1, column=column, sticky="w", pady=(dp(8), dp(2)))
-            field = RoundedEntry(form, textvariable=variable, width=100)
+            field = RoundedEntry(form, textvariable=variable, width=100, exact_keys=column > 0)
             field.grid(row=2, column=column, sticky="ew", padx=(0, dp(10)))
             field.entry.bind("<Return>", lambda _event: self._save())
             if column == 0:
                 self.name_entry = field.entry
-        RoundedButton(form, "Save", self._save, "primary").grid(row=2, column=3)
+        RoundedButton(form, "Lưu", self._save, "primary").grid(row=2, column=3)
         self._set_search_placeholder()
         self._refresh()
 
@@ -249,9 +219,9 @@ class MemberWindow(tk.Toplevel):
         self.members.set_rows(
             [tuple(member[key] or "" for key in ("id", "name", "email", "phone"))
              for member in members],
-            "No members found.", id_column=0,
+            "Không tìm thấy thành viên.", id_column=0,
         )
-        self.status.set(f"Members found: {len(members)}")
+        self.status.set(f"Tìm thấy {len(members)} thành viên.")
 
     def _clear_search(self) -> None:
         self._set_search_placeholder()
@@ -259,7 +229,7 @@ class MemberWindow(tk.Toplevel):
 
     def _reset_form(self) -> None:
         self.editing_id = None
-        self.form_title.set("Add member")
+        self.form_title.set("Thêm thành viên")
         for field in self.fields:
             field.set("")
         self.name_entry.focus_set()
@@ -267,15 +237,15 @@ class MemberWindow(tk.Toplevel):
     def _edit(self) -> None:
         selected = self.table.selection()
         if not selected:
-            self.status.set("Select a member to edit.")
+            self.status.set("Hãy chọn thành viên cần sửa.")
             return
         member = self.repository.get_member(int(selected[0]))
         if member is None:
             self._refresh()
-            self.status.set("The selected member no longer exists.")
+            self.status.set("Thành viên đã chọn không còn tồn tại.")
             return
         self.editing_id = member["id"]
-        self.form_title.set(f"Edit member #{self.editing_id}")
+        self.form_title.set(f"Sửa thành viên số {self.editing_id}")
         for field, key in zip(self.fields, ("name", "email", "phone")):
             field.set(member[key] or "")
         self.name_entry.focus_set()
@@ -283,24 +253,24 @@ class MemberWindow(tk.Toplevel):
     def _delete(self) -> None:
         selected = self.table.selection()
         if not selected:
-            self.status.set("Select a member to delete.")
+            self.status.set("Hãy chọn thành viên cần xóa.")
             return
         member_id = int(selected[0])
-        dialog = ConfirmDeleteDialog(self, item_type="member")
+        dialog = ConfirmDeleteDialog(self, item_type="thành viên")
         self.wait_window(dialog)
         if not dialog.confirmed:
             return
         try:
             if not self.repository.delete_member(member_id):
-                raise ValueError("The selected member no longer exists.")
+                raise ValueError("Thành viên đã chọn không còn tồn tại.")
         except ValueError as error:
-            messagebox.showerror("Delete failed", str(error), parent=self)
+            dialogs.showerror("Không thể xóa", str(error), parent=self)
             return
         if self.editing_id == member_id:
             self._reset_form()
         self._refresh()
         self.master.event_generate("<<DataChanged>>")
-        self.status.set(f"Member #{member_id} deleted.")
+        self.status.set(f"Đã xóa thành viên số {member_id}.")
 
     def _save(self) -> None:
         name, email, phone = (field.get() for field in self.fields)
@@ -310,9 +280,9 @@ class MemberWindow(tk.Toplevel):
             else:
                 member_id = self.editing_id
                 if not self.repository.update_member(member_id, name, email, phone):
-                    raise ValueError("The selected member no longer exists.")
+                    raise ValueError("Thành viên đã chọn không còn tồn tại.")
         except ValueError as error:
-            messagebox.showerror("Invalid member", str(error), parent=self)
+            dialogs.showerror("Thông tin thành viên chưa hợp lệ", str(error), parent=self)
             return
         self._reset_form()
         self._clear_search()
@@ -320,7 +290,7 @@ class MemberWindow(tk.Toplevel):
         rows = str(member_id)
         self.table.selection_set(rows)
         self.table.see(rows)
-        self.status.set(f"Member #{member_id} saved.")
+        self.status.set(f"Đã lưu thành viên số {member_id}.")
 
 
 class LoanWindow(tk.Toplevel):
@@ -332,7 +302,7 @@ class LoanWindow(tk.Toplevel):
         reports: bool = False,
     ) -> None:
         super().__init__(parent)
-        self.title("Reports" if reports else "Checkout")
+        self.title("Báo cáo" if reports else "Mượn trả")
         self.database_path = database_path
         self.reports = reports
         fit_window(self, 1000, 640, 920, 520)
@@ -349,7 +319,7 @@ class LoanWindow(tk.Toplevel):
             value=(date.today() + timedelta(days=14)).isoformat()
         )
         self.loan_id_var = tk.StringVar()
-        self.status_var = tk.StringVar(value="Status: Ready.")
+        self.status_var = tk.StringVar(value="Trạng thái: Sẵn sàng.")
 
         _status_bar(self, self.status_var).pack(side="bottom", fill="x")
         content = tk.Frame(self, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
@@ -358,17 +328,17 @@ class LoanWindow(tk.Toplevel):
         content.rowconfigure(3, weight=1)
 
         if reports:
-            title = _page_title(content, "Reports", "Library totals and every loan on record")
-            RoundedButton(title, "Export CSV", self._export_csv).pack(side="right")
-            RoundedButton(title, "Refresh", self._refresh_history).pack(side="right", padx=dp(8))
-            self.totals = StatCards(
-                content, ("Books", "Members", "Loans", "Active", "Overdue", "Returned"),
-                {"Overdue": COLOR_DANGER},
-            )
+            title = _page_title(content, "Báo cáo", "Số liệu thư viện và toàn bộ lượt mượn")
+            RoundedButton(title, "Xuất CSV", self._export_csv).pack(side="right")
+            RoundedButton(title, "Làm mới", self._refresh_history).pack(side="right", padx=dp(8))
+            self.totals = StatCards(content, (
+                ("Books", "Sách"), ("Members", "Thành viên"), ("Loans", "Lượt mượn"),
+                ("Active", "Đang mượn"), ("Overdue", "Quá hạn"), ("Returned", "Đã trả"),
+            ))
             self.totals.grid(row=1, column=0, sticky="ew", pady=(0, dp(16)))
         else:
-            title = _page_title(content, "Checkout", "Lend a book or record a return")
-            RoundedButton(title, "Export CSV", self._export_csv).pack(side="right")
+            title = _page_title(content, "Mượn trả", "Cho mượn sách hoặc ghi nhận trả sách")
+            RoundedButton(title, "Xuất CSV", self._export_csv).pack(side="right")
             desk = tk.Frame(content, bg=COLOR_PAGE)
             desk.grid(row=1, column=0, sticky="ew", pady=(0, dp(16)))
             desk.columnconfigure(0, weight=1)
@@ -376,7 +346,7 @@ class LoanWindow(tk.Toplevel):
             self._build_return_card(desk).grid(row=0, column=1, sticky="nsew")
         title.grid(row=0, column=0, sticky="ew", pady=(0, dp(16)))
 
-        tk.Label(content, text="Loan history", bg=COLOR_PAGE, fg=COLOR_TEXT,
+        tk.Label(content, text="Lịch sử mượn", bg=COLOR_PAGE, fg=COLOR_TEXT,
                  font=FONT_SECTION).grid(row=2, column=0, sticky="w", pady=(0, dp(8)))
         self.loans = DataTable(content, LOAN_COLUMNS, has_status=True)
         self.loans.grid(row=3, column=0, sticky="nsew")
@@ -387,20 +357,20 @@ class LoanWindow(tk.Toplevel):
     def _build_checkout_card(self, parent: tk.Misc) -> tk.Frame:
         card = _card(parent)
         fields = (
-            ("Book ID", self.book_id_var),
-            ("Member ID", self.member_id_var),
-            ("Due date (YYYY-MM-DD)", self.due_date_var),
+            ("Mã sách", self.book_id_var),
+            ("Mã thành viên", self.member_id_var),
+            ("Hạn trả (YYYY-MM-DD)", self.due_date_var),
         )
         for column, (label, variable) in enumerate(fields):
             card.columnconfigure(column, weight=1, uniform="checkout")
             self._add_field(card, column, label, variable, 100)
-        RoundedButton(card, "Checkout", self._checkout, "primary").grid(row=1, column=3)
+        RoundedButton(card, "Cho mượn", self._checkout, "primary").grid(row=1, column=3)
         return card
 
     def _build_return_card(self, parent: tk.Misc) -> tk.Frame:
         card = _card(parent)
-        self._add_field(card, 0, "Loan ID", self.loan_id_var, 90)
-        RoundedButton(card, "Process return", self._return).grid(row=1, column=1)
+        self._add_field(card, 0, "Mã mượn", self.loan_id_var, 90)
+        RoundedButton(card, "Nhận trả", self._return).grid(row=1, column=1)
         return card
 
     @staticmethod
@@ -408,20 +378,20 @@ class LoanWindow(tk.Toplevel):
                    width: int) -> None:
         tk.Label(card, text=label, bg=COLOR_BG, fg=COLOR_TEXT, font=FONT_SMALL).grid(
             row=0, column=column, sticky="w", pady=(0, dp(4)))
-        RoundedEntry(card, textvariable=variable, width=width).grid(
+        RoundedEntry(card, textvariable=variable, width=width, exact_keys=True).grid(
             row=1, column=column, sticky="ew", padx=(0, dp(10)))
 
     def _set_status(self, message: str) -> None:
-        self.status_var.set(f"Status: {message}")
+        self.status_var.set(f"Trạng thái: {message}")
 
     def _checkout(self) -> None:
         try:
             book_id = int(self.book_id_var.get().strip())
             member_id = int(self.member_id_var.get().strip())
         except ValueError:
-            messagebox.showerror(
-                "Invalid checkout",
-                "Book ID and Member ID must be numbers.",
+            dialogs.showerror(
+                "Không thể cho mượn",
+                "Mã sách và mã thành viên phải là số.",
                 parent=self,
             )
             return
@@ -433,89 +403,89 @@ class LoanWindow(tk.Toplevel):
                 self.due_date_var.get(),
             )
         except ValueError as error:
-            messagebox.showerror("Invalid checkout", str(error), parent=self)
+            dialogs.showerror("Không thể cho mượn", str(error), parent=self)
             return
 
         self.loan_id_var.set(str(loan_id))
         self._refresh_history()
         self.master.event_generate("<<DataChanged>>")
-        self._set_status("Book checked out successfully.")
+        self._set_status("Đã cho mượn sách.")
 
     def _return(self) -> None:
         try:
             loan_id = int(self.loan_id_var.get().strip())
         except ValueError:
-            messagebox.showerror(
-                "Invalid return",
-                "Loan ID must be a number.",
+            dialogs.showerror(
+                "Không thể nhận trả",
+                "Mã mượn phải là số.",
                 parent=self,
             )
             return
 
         if not self.loan_repository.return_loan(loan_id):
-            messagebox.showerror(
-                "Return failed",
-                "This loan is missing or has already been returned.",
+            dialogs.showerror(
+                "Không thể nhận trả",
+                "Không tìm thấy lượt mượn này, hoặc sách đã được trả.",
                 parent=self,
             )
             return
 
         self._refresh_history()
         self.master.event_generate("<<DataChanged>>")
-        self._set_status("Book returned successfully.")
+        self._set_status("Đã nhận trả sách.")
 
     def _export_csv(self) -> None:
         if not self.loan_repository.list_loans():
-            messagebox.showinfo(
-                "Nothing to export", "There is no loan history to export.", parent=self
+            dialogs.showinfo(
+                "Chưa có dữ liệu", "Chưa có lịch sử mượn để xuất.", parent=self
             )
             return
 
         destination = filedialog.asksaveasfilename(
             parent=self,
-            title="Export loan history",
+            title="Xuất lịch sử mượn",
             initialfile=f"loan-history-{date.today().isoformat()}.csv",
             defaultextension=".csv",
-            filetypes=(("CSV files", "*.csv"), ("All files", "*.*")),
+            filetypes=(("Tệp CSV", "*.csv"), ("Tất cả tệp", "*.*")),
         )
         if not destination:
             return
 
         try:
             count = export_loan_history(self.loan_repository, destination)
-        except OSError as error:
-            messagebox.showerror(
-                "Export failed",
-                "The file could not be saved. If it is open in another program, "
-                f"close it and try again.\n\n{error}",
+        except OSError:
+            dialogs.showerror(
+                "Không thể xuất",
+                "Không lưu được tệp. Nếu tệp đang mở trong chương trình khác, "
+                f"hãy đóng lại rồi thử lần nữa.\n\n{destination}",
                 parent=self,
             )
             return
 
         self._refresh_history()
-        self._set_status(f"Exported {count} loan(s) to {Path(destination).name}.")
+        self._set_status(f"Đã xuất {count} lượt mượn vào {Path(destination).name}.")
 
     def _refresh_history(self) -> None:
         rows = loan_report(self.loan_repository)
         if not self.reports:
             rows.sort(key=lambda row: row[0])
-        self.loans.set_rows(rows, "No loan history found.")
+        self.loans.set_rows(rows, "Chưa có lượt mượn nào.")
         if self.reports:
             self.totals.update_values(dashboard_counts(self.database_path, rows))
 
         overdue_count = sum(row[-1] == "Overdue" for row in rows)
         if rows:
-            self._set_status(f"{len(rows)} loan(s) shown. {overdue_count} overdue.")
+            self._set_status(f"{len(rows)} lượt mượn, {overdue_count} quá hạn.")
         else:
-            self._set_status("No loan history found.")
+            self._set_status("Chưa có lượt mượn nào.")
 
 
 class LibraryApplication(tk.Tk):
-    SEARCH_PLACEHOLDER = "title, author, ISBN or category"
+    SEARCH_PLACEHOLDER = "Nhập tên sách, tác giả, ISBN hoặc thể loại"
 
     def __init__(self, database_path: str | Path | None = None) -> None:
         super().__init__()
-        self.title("Library Management System")
+        self.title("Hệ thống quản lý thư viện")
         configure_styles(self)
         fit_window(self, 1120, 700, 940, 560)
         self.configure(bg=COLOR_PAGE)
@@ -525,7 +495,7 @@ class LibraryApplication(tk.Tk):
         self.member_repository = MemberRepository(self.database_path)
         self.loan_repository = LoanRepository(self.database_path)
         self.search_var = tk.StringVar()
-        self.status_var = tk.StringVar(value="Status: Ready.")
+        self.status_var = tk.StringVar(value="Trạng thái: Sẵn sàng.")
         self._book_ids: list[int] = []
         self._has_placeholder = False
 
@@ -546,7 +516,7 @@ class LibraryApplication(tk.Tk):
     def _new_admin(self):
         self.accounts.require("admin")
         dialog = tk.Toplevel(self)
-        dialog.title("Add administrator")
+        dialog.title("Thêm quản trị viên")
         dialog.configure(bg=COLOR_PAGE)
         dialog.resizable(False, False)
         dialog.transient(self)
@@ -574,23 +544,25 @@ class LibraryApplication(tk.Tk):
         content.rowconfigure(3, weight=1)
 
         if admin:
-            title = _page_title(content, "Books", "Search and maintain the catalog")
-            RoundedButton(title, "Delete", self._delete_book, "danger").pack(side="right")
-            RoundedButton(title, "Edit", self._edit_book).pack(side="right", padx=dp(8))
-            RoundedButton(title, "Add", self._add_book, "primary").pack(side="right")
-            labels = ("Books", "Members", "On loan", "Overdue")
+            title = _page_title(content, "Sách", "Tìm kiếm và quản lý danh mục sách")
+            RoundedButton(title, "Xóa", self._delete_book, "danger").pack(side="right")
+            RoundedButton(title, "Sửa", self._edit_book).pack(side="right", padx=dp(8))
+            RoundedButton(title, "Thêm", self._add_book, "primary").pack(side="right")
+            cards = (("Books", "Sách"), ("Members", "Thành viên"), ("On loan", "Đang mượn"),
+                     ("Overdue", "Quá hạn"))
         else:
-            title = _page_title(content, "Books", "14-day loan. Return books at the library desk.")
-            RoundedButton(title, "Borrow book", self._borrow, "primary").pack(side="right")
-            labels = ("Books", "Available", "My loans", "Overdue")
+            title = _page_title(content, "Sách", "Mượn trong 14 ngày. Trả sách tại quầy thư viện.")
+            RoundedButton(title, "Mượn sách", self._borrow, "primary").pack(side="right")
+            cards = (("Books", "Sách"), ("Available", "Có sẵn"), ("My loans", "Tôi đang mượn"),
+                     ("Overdue", "Quá hạn"))
         title.grid(row=0, column=0, sticky="ew", pady=(0, dp(16)))
-        self.totals = StatCards(content, labels, {"Overdue": COLOR_DANGER})
+        self.totals = StatCards(content, cards)
         self.totals.grid(row=1, column=0, sticky="ew", pady=(0, dp(16)))
 
         search = tk.Frame(content, bg=COLOR_PAGE)
         search.grid(row=2, column=0, sticky="ew", pady=(0, dp(12)))
-        RoundedButton(search, "Clear", self._clear_search).pack(side="right")
-        RoundedButton(search, "Search", self._search, "primary").pack(side="right", padx=dp(8))
+        RoundedButton(search, "Bỏ lọc", self._clear_search).pack(side="right")
+        RoundedButton(search, "Tìm kiếm", self._search, "primary").pack(side="right", padx=dp(8))
         search_box = RoundedEntry(search, textvariable=self.search_var)
         search_box.pack(side="left", fill="x", expand=True)
         self.search_entry = search_box.entry
@@ -599,11 +571,11 @@ class LibraryApplication(tk.Tk):
         self.search_entry.bind("<Return>", lambda _event: self._search())
 
         columns = (
-            ("id", "ID", 60), ("title", "Title", 270), ("author", "Author", 200),
-            ("isbn", "ISBN", 140), ("category", "Category", 130),
+            ("id", "Mã", 60), ("title", "Tên sách", 270), ("author", "Tác giả", 200),
+            ("isbn", "ISBN", 140), ("category", "Thể loại", 130),
         )
         if not admin:
-            columns = columns[:3] + (columns[4], ("availability", "Availability", 120))
+            columns = columns[:3] + (columns[4], ("availability", "Tình trạng", 120))
         self.books = DataTable(content, columns, has_status=not admin)
         self.books.grid(row=3, column=0, sticky="nsew")
         self.book_table = self.books.tree
@@ -614,20 +586,21 @@ class LibraryApplication(tk.Tk):
         account = self.accounts.current
         sidebar = tk.Frame(self, bg=COLOR_SIDEBAR, width=dp(210), padx=dp(12), pady=dp(20))
         sidebar.pack_propagate(False)
-        tk.Label(sidebar, text="Library", bg=COLOR_SIDEBAR, fg="#ffffff", font=FONT_TITLE,
+        tk.Label(sidebar, text="Thư viện", bg=COLOR_SIDEBAR, fg="#ffffff", font=FONT_TITLE,
                  padx=dp(12)).pack(anchor="w")
-        tk.Label(sidebar, text="Management System", bg=COLOR_SIDEBAR, fg=COLOR_SIDEBAR_TEXT,
+        tk.Label(sidebar, text="Hệ thống quản lý", bg=COLOR_SIDEBAR, fg=COLOR_SIDEBAR_TEXT,
                  font=FONT, padx=dp(12)).pack(anchor="w", pady=(0, dp(20)))
 
-        pages = [("Books", None), ("My loans", self._my_loans)]
+        pages = [("Sách", None), ("Lịch sử mượn", self._my_loans)]
         if admin:
-            pages = [("Books", None), ("Checkout", self._open_loans), ("Members", self._open_members),
-                     ("Reports", self._open_reports), ("Add admin", self._new_admin)]
+            pages = [("Sách", None), ("Mượn trả", self._open_loans),
+                     ("Thành viên", self._open_members),
+                     ("Báo cáo", self._open_reports), ("Thêm quản trị viên", self._new_admin)]
         for text, command in pages:
             NavItem(sidebar, text, command).pack(fill="x", pady=(0, dp(4)))
 
-        NavItem(sidebar, "Sign out", lambda: self._show_form("login")).pack(side="bottom", fill="x")
-        tk.Label(sidebar, text=account.role.title(), bg=COLOR_SIDEBAR, fg=COLOR_SIDEBAR_TEXT,
+        NavItem(sidebar, "Đăng xuất", lambda: self._show_form("login")).pack(side="bottom", fill="x")
+        tk.Label(sidebar, text="Quản trị viên" if admin else "Độc giả", bg=COLOR_SIDEBAR, fg=COLOR_SIDEBAR_TEXT,
                  font=FONT_SMALL, padx=dp(14)).pack(side="bottom", anchor="w", pady=(0, dp(8)))
         tk.Label(sidebar, text=account.name[:22], bg=COLOR_SIDEBAR, fg="#ffffff",
                  font=FONT_BOLD, padx=dp(14)).pack(side="bottom", anchor="w")
@@ -659,37 +632,37 @@ class LibraryApplication(tk.Tk):
         if not book:
             return
         due = date.today() + timedelta(days=14)
-        if not messagebox.askyesno("Borrow book", f"Borrow {book.title}?\nDue {due}", parent=self):
+        if not dialogs.askyesno("Mượn sách", f"Mượn “{book.title}”?\nHạn trả: {due}", parent=self):
             return
         try:
             self.loan_repository.checkout_book(book.id, reader.member_id, due)
         except ValueError as error:
             self._search()
-            messagebox.showerror("Borrow failed", str(error), parent=self)
+            dialogs.showerror("Không thể mượn", str(error), parent=self)
             return
         self._search()
-        self._set_status(f"Borrowed {book.title}. Due {due}.")
+        self._set_status(f"Đã mượn “{book.title}”. Hạn trả: {due}.")
 
     def _my_loans(self):
         reader = self.accounts.require("reader")
         window = tk.Toplevel(self)
-        window.title("My loans")
+        window.title("Lịch sử mượn")
         fit_window(window, 860, 460, 720, 360)
         window.configure(bg=COLOR_PAGE)
         content = tk.Frame(window, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
         content.pack(fill="both", expand=True)
-        _page_title(content, "My loans", "Return books at the library desk").pack(
+        _page_title(content, "Lịch sử mượn", "Trả sách tại quầy thư viện").pack(
             fill="x", pady=(0, dp(16)))
         window.loans = DataTable(content, (
-            ("book", "Book", 270), ("borrowed", "Borrowed", 120), ("due", "Due", 120),
-            ("returned", "Returned", 120), ("status", "Status", 110),
+            ("book", "Sách", 270), ("borrowed", "Ngày mượn", 120), ("due", "Hạn trả", 120),
+            ("returned", "Ngày trả", 120), ("status", "Trạng thái", 110),
         ), has_status=True)
         window.loans.pack(fill="both", expand=True)
         window.loans.set_rows([
             (loan["book_title"], loan["checkout_date"], loan["due_date"],
              loan["return_date"] or "-", self.loan_repository.loan_status(loan))
             for loan in self.loan_repository.list_loans(member_id=reader.member_id)
-        ], "No loans yet.")
+        ], "Bạn chưa mượn sách nào.")
         window.transient(self)
         window.grab_set()
 
@@ -727,12 +700,12 @@ class LibraryApplication(tk.Tk):
         return raw
 
     def _set_status(self, message: str) -> None:
-        self.status_var.set(f"Status: {message}")
+        self.status_var.set(f"Trạng thái: {message}")
 
     def _load_books(self, search: str = "") -> None:
         account = self.accounts.current
         if account is None:
-            raise PermissionError("Sign in first.")
+            raise PermissionError("Hãy đăng nhập trước.")
         reader = account.role == "reader"
         unavailable = self.loan_repository.borrowed_book_ids() if reader else set()
         books = self.repository.list_books(search)
@@ -744,12 +717,12 @@ class LibraryApplication(tk.Tk):
                  "On loan" if book.id in unavailable else "Available")
                 for book in books
             ]
-        self.books.set_rows(rows, "No books found.")
+        self.books.set_rows(rows, "Không tìm thấy sách.")
         self._refresh_totals()
         if books:
-            self._set_status(f"{len(books)} book(s) shown.")
+            self._set_status(f"Hiển thị {len(books)} sách.")
         else:
-            self._set_status("No books found.")
+            self._set_status("Không tìm thấy sách.")
 
     def _search(self) -> None:
         self._load_books(self._get_search_query())
@@ -766,7 +739,7 @@ class LibraryApplication(tk.Tk):
     def _selected_book(self) -> Book | None:
         selection = self.book_table.selection()
         if not selection:
-            messagebox.showinfo("Select a book", "Select a book first.", parent=self)
+            dialogs.showinfo("Chưa chọn sách", "Hãy chọn một cuốn sách trước.", parent=self)
             return None
         item_index = self.book_table.index(selection[0])
         return self.repository.get_book(self._book_ids[item_index])
@@ -799,12 +772,12 @@ class LibraryApplication(tk.Tk):
         if book_id is None:
             self.repository.add_book(title, author, isbn, category)
             self._load_books(self._get_search_query())
-            self._set_status("Book saved successfully.")
+            self._set_status("Đã lưu sách.")
         elif self.repository.update_book(book_id, title, author, isbn, category):
             self._load_books(self._get_search_query())
-            self._set_status("Book updated successfully.")
+            self._set_status("Đã cập nhật sách.")
         else:
-            raise ValueError("The selected book no longer exists.")
+            raise ValueError("Sách đã chọn không còn tồn tại.")
 
     def _delete_book(self) -> None:
         self.accounts.require("admin")
@@ -818,13 +791,14 @@ class LibraryApplication(tk.Tk):
         try:
             deleted = self.repository.delete_book(book.id)
         except sqlite3.IntegrityError:
-            messagebox.showerror("Delete failed", "This book has loan history and cannot be deleted.", parent=self)
+            dialogs.showerror("Không thể xóa", "Sách này có lịch sử mượn nên không thể xóa.",
+                              parent=self)
             return
         if deleted:
             self._load_books(self._get_search_query())
-            self._set_status("Book deleted successfully.")
+            self._set_status("Đã xóa sách.")
         else:
-            messagebox.showerror("Delete failed", "The book could not be deleted.", parent=self)
+            dialogs.showerror("Không thể xóa", "Không xóa được sách này.", parent=self)
 
 
 def main() -> None:

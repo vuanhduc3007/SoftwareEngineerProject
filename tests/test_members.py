@@ -37,10 +37,10 @@ class MemberRepositoryTests(unittest.TestCase):
     def test_add_member_rejects_missing_or_blank_name(self):
         for name in ("", "   "):
             with self.subTest(name=name):
-                with self.assertRaisesRegex(ValueError, "Name is required"):
+                with self.assertRaisesRegex(ValueError, "Hãy nhập họ tên"):
                     self.repository.add_member(name)
 
-        with self.assertRaisesRegex(ValueError, "Name is required"):
+        with self.assertRaisesRegex(ValueError, "Hãy nhập họ tên"):
             self.repository.add_member(None)
         self.assertIsNone(self.repository.get_member(1))
 
@@ -69,7 +69,7 @@ class MemberRepositoryTests(unittest.TestCase):
 
         for name in (None, "", "   "):
             with self.subTest(name=name):
-                with self.assertRaisesRegex(ValueError, "Name is required"):
+                with self.assertRaisesRegex(ValueError, "Hãy nhập họ tên"):
                     self.repository.update_member(member_id, name)
 
         member = self.repository.get_member(member_id)
