@@ -32,7 +32,7 @@ As a presenter, I need a library that already holds books and members without en
 
 ## Boundaries and verification
 
-Checkout, Members, Reports and My loans remain separate windows. Database tables, roles, validation and the CSV format do not change. A dark theme and switching languages are out of scope.
+Checkout, Members, Reports and My loans remain separate windows. This redesign does not change database tables, roles, validation or the CSV format. [spec 009](009-book-copies-3nf.md) changes tables and the CSV later. A dark theme and switching languages are out of scope.
 
 Status codes in the code and the CSV headers and statuses stay in English, because [CSV-01–CSV-04](005-csv-export.md) define that file format. The Windows file chooser follows the Windows display language.
 
@@ -42,7 +42,7 @@ UI-01–UI-08, UI-10 and SD-01–SD-03 are checked by automated tests. For UI-11
 
 ## Glossary
 
-Specs 001–007 use the English names. The application shows the Vietnamese ones.
+Specs 001–007 use the English names. The application shows the Vietnamese ones. [spec 009](009-book-copies-3nf.md) adds the names for copies.
 
 | English name | Vietnamese label |
 |---|---|
@@ -54,7 +54,7 @@ Specs 001–007 use the English names. The application shows the Vietnamese ones
 | Add, Edit, Delete, Save, Cancel | Thêm, Sửa, Xóa, Lưu, Hủy |
 | Search, Clear, Refresh, Export CSV | Tìm kiếm, Bỏ lọc, Làm mới, Xuất CSV |
 | Borrow book | Mượn sách |
-| Book ID, Member ID, Loan ID, Due date | Mã sách, Mã thành viên, Mã mượn, Hạn trả |
+| Copy ID, Member ID, Loan ID, Due date | Mã cuốn, Mã thành viên, Mã mượn, Hạn trả |
 | Active, Overdue, Returned | Đang mượn, Quá hạn, Đã trả |
 | Available, On loan | Có sẵn, Đang mượn |
 | Delete failed, Export failed | Không thể xóa, Không thể xuất |

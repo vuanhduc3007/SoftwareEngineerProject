@@ -17,7 +17,7 @@ As an administrator, I need to open the full history in a spreadsheet without co
 
 ## Boundaries and verification
 
-Column order is Loan ID, Book ID, Book title, Member ID, Member name, Checkout date, Due date, Return date, Status. Check the file with a CSV parser so embedded newlines remain inside fields. Use fictional data for demos.
+Column order is Loan ID, Book ID, Copy ID, Book title, Member ID, Member name, Checkout date, Due date, Return date, Status. Check the file with a CSV parser so embedded newlines remain inside fields. Use fictional data for demos.
 
 See the [test matrix](../traceability-matrix.md) for implementation and evidence.
 
