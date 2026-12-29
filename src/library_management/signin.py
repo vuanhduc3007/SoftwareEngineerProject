@@ -1,43 +1,50 @@
 """Account forms shared by first launch, sign-in and admin provisioning."""
 
 import tkinter as tk
-from tkinter import ttk
+
+from .theme import (
+    COLOR_BG, COLOR_BORDER, COLOR_DANGER, COLOR_PRIMARY, COLOR_TEXT, FONT, FONT_BOLD,
+    FONT_SMALL, FONT_TITLE, dp,
+)
+from .widgets import RoundedButton, RoundedEntry
 
 
 class AccountForm(tk.Frame):
+    WIDTH = 340
+    TITLES = {"setup": "Set up the first admin", "admin": "Add administrator",
+              "reader": "Create reader account", "login": "Sign in"}
+
     def __init__(self, parent, app, mode):
-        super().__init__(parent, bg="white", padx=32, pady=20)
+        super().__init__(parent, bg=COLOR_BG, padx=dp(36), pady=dp(24),
+                         highlightthickness=1, highlightbackground=COLOR_BORDER, highlightcolor=COLOR_BORDER)
         self.app = app
         self.mode = mode
         self.fields = {}
-        titles = {"setup": "Set up the first admin", "admin": "Add administrator",
-                  "reader": "Create reader account", "login": "Sign in"}
-        tk.Label(self, text="LIBRARY MANAGEMENT SYSTEM", bg="white", fg="#2f6091",
-                 font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        tk.Label(self, text=titles[mode], bg="white", fg="#1e293b",
-                 font=("Segoe UI", 19, "bold")).pack(anchor="w", pady=(4, 10))
+        tk.Label(self, text="Library Management System", bg=COLOR_BG, fg=COLOR_PRIMARY,
+                 font=FONT_BOLD).pack(anchor="w")
+        tk.Label(self, text=self.TITLES[mode], bg=COLOR_BG, fg=COLOR_TEXT,
+                 font=FONT_TITLE).pack(anchor="w", pady=(dp(2), dp(8)))
         labels = ["Email", "Password"]
         if mode != "login":
             labels = ["Full name", *labels, "Confirm password"]
         for label in labels:
             hint = "Password (8+ characters)" if label == "Password" and mode != "login" else label
-            tk.Label(self, text=hint, bg="white", fg="#1e293b",
-                     font=("Segoe UI", 10)).pack(anchor="w", pady=(5, 2))
-            entry = ttk.Entry(self, width=35, font=("Segoe UI", 11),
-                              show="*" if "password" in label.lower() else "")
-            entry.pack(fill="x", ipady=3)
-            entry.bind("<Return>", self.submit)
-            self.fields[label] = entry
-        self.error = tk.Label(self, bg="white", fg="#c53030", wraplength=340)
-        self.error.pack(pady=5)
-        tk.Button(self, text="Sign in" if mode == "login" else "Create account",
-                  font=("Segoe UI", 11, "bold"), bg="#2f6091", fg="white",
-                  relief="flat", cursor="hand2", command=self.submit).pack(fill="x", ipady=4)
+            tk.Label(self, text=hint, bg=COLOR_BG, fg=COLOR_TEXT, font=FONT).pack(
+                anchor="w", pady=(dp(8), dp(3)))
+            field = RoundedEntry(self, width=self.WIDTH,
+                                 show="\u2022" if "password" in label.lower() else "")
+            field.pack(fill="x")
+            field.entry.bind("<Return>", self.submit)
+            self.fields[label] = field.entry
+        self.error = tk.Label(self, bg=COLOR_BG, fg=COLOR_DANGER, font=FONT_SMALL,
+                              wraplength=dp(self.WIDTH), justify="left")
+        self.error.pack(anchor="w", pady=dp(6))
+        RoundedButton(self, "Sign in" if mode == "login" else "Create account", self.submit,
+                      "primary", width=self.WIDTH).pack()
         if mode in ("login", "reader"):
             target = "reader" if mode == "login" else "login"
-            tk.Button(self, text=titles[target] if target == "reader" else "Back to sign in",
-                      relief="flat", bg="white", fg="#2f6091", cursor="hand2",
-                      command=lambda: app._show_form(target)).pack(pady=(8, 0))
+            RoundedButton(self, self.TITLES["reader"] if target == "reader" else "Back to sign in",
+                          lambda: app._show_form(target), width=self.WIDTH).pack(pady=(dp(8), 0))
         self.fields[labels[0]].focus_set()
 
     def submit(self, event=None):

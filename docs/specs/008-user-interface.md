@@ -20,7 +20,7 @@ As a presenter, I need a library that already holds books and members without en
 | UI-06 | Open a table with no rows, or search without a match. | A message inside the table explains that it is empty. It disappears when rows return. |
 | UI-07 | Use only the keyboard. | Tab reaches every button and sidebar item and shows which one has focus. Enter or Space runs it once. Enter on Cancel in a delete dialog does not delete. |
 | UI-08 | Compare text with its background color. | Every text and background pair has a contrast ratio of at least 4.5:1 (WCAG AA). |
-| UI-09 | Open each window on a 1366×768 display, then at its minimum size. | The window fits the screen and no button or input is cut off. On Windows, text is sharp at 125% and 150% scaling. |
+| UI-09 | Open each window on a 1366×768 display, then at its minimum size. | The window fits the screen, no label, button or input is cut off, and every table column stays visible. On Windows, text is sharp at 125% and 150% scaling. |
 | SD-01 | Run the sample data tool on a library with no books and no members. | It adds 20 books and 10 members and reports both counts. Accounts are unchanged and no loan is created. |
 | SD-02 | Run the tool when any book or member exists. | It changes nothing and explains why. |
 | SD-03 | Inspect the sample members. | Names are invented, email addresses use example.com, and phone numbers are placeholders. |
@@ -29,6 +29,6 @@ As a presenter, I need a library that already holds books and members without en
 
 Checkout, Members, Reports and My loans remain separate windows. Database tables, roles, validation and the CSV format do not change. A dark theme and a Vietnamese interface are out of scope.
 
-UI-01–UI-08 and SD-01–SD-03 are checked by automated tests. UI-09 needs a screenshot or a manual check, because a test cannot judge clipping or sharpness.
+UI-01–UI-08 and SD-01–SD-03 are checked by automated tests. For UI-09, a test covers window size and table columns. Clipped text and sharpness need a screenshot or a manual check.
 
 See the [test matrix](../traceability-matrix.md) for implementation and evidence.

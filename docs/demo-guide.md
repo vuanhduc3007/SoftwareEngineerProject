@@ -13,6 +13,7 @@ Trình bày một luồng thư viện hoàn chỉnh: quản lý catalog và thà
 - Dùng Windows, Python 3.10 trở lên; xác nhận Tkinter mở được.
 - Khởi chạy `Library Management System.pyw` hoặc chạy lệnh trong [hướng dẫn sử dụng](user-guide.md).
 - Đăng nhập bằng admin đã được tạo. Nếu đây là lần chạy đầu, hoàn tất **Set up the first admin** trước buổi trình bày.
+- Nếu thư viện chưa có sách và member, có thể nạp dữ liệu mẫu theo mục **Sample data** trong [README](../README.md).
 - Kiểm tra catalog có ít nhất một sách có thể dùng demo. Ghi lại **Book ID**. Nếu cần dữ liệu mới, tạo sách test từ **Add**.
 - Tạo một hồ sơ member test trong **Members** và ghi **Member ID**. Không dùng thông tin cá nhân thật.
 - Chuẩn bị thư mục xuất CSV có quyền ghi. Đóng file CSV cũ trong Excel nếu sẽ ghi lại cùng đường dẫn.
