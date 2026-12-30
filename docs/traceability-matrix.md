@@ -64,15 +64,15 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 ## [Accounts](specs/006-authentication.md) and [permissions](specs/007-role-based-access.md)
 
-[Accounts](../src/library_management/accounts.py) · [Forms](../src/library_management/signin.py) · [Application](../src/library_management/app.py) · [Regression tests](../tests/test_regression.py)
+[Accounts](../src/library_management/accounts.py) · [Forms](../src/library_management/signin.py) · [Application](../src/library_management/app.py) · [Account tests](../tests/test_accounts.py) · [Regression tests](../tests/test_regression.py)
 
 | Criteria | Implementation | Evidence and limits |
 |---|---|---|
 | AUTH-01, RB-01 | Accounts.register, _new_admin | test_admin_registration_and_invalid_credentials covers a second admin. Check first-launch setup on an empty test profile. |
 | AUTH-02, AUTH-04 | AccountForm.submit, Accounts.login | test_reader_access_and_private_history covers registration, sign-out and re-login. Check a pre-existing contact email separately. |
-| AUTH-03 | Accounts.register, AccountForm.submit | test_admin_registration_and_invalid_credentials covers duplicate and invalid email. Manually exercise name length, short passwords and confirmation mismatch. |
+| AUTH-03 | Accounts.register, AccountForm.submit | test_admin_registration_and_invalid_credentials covers duplicate and invalid email. test_password_needs_eight_characters and test_name_is_required_and_has_at_most_100_characters cover both limits. Manually exercise confirmation mismatch. |
 | RB-02, RB-05 | Accounts.require | test_reader_access_and_private_history checks restricted callbacks and signed-out borrowing. |
-| RB-03, RB-04 | _borrow, _my_loans | test_reader_access_and_private_history checks ownership and isolation. Verify cancellation and the exact reader due date manually. |
+| RB-03, RB-04 | _borrow, _my_loans | test_reader_access_and_private_history checks ownership and isolation. test_reader_loan_is_due_in_14_days covers cancellation and the due date. |
 
 ## [Interface and sample data](specs/008-user-interface.md)
 
@@ -142,6 +142,10 @@ The suite for this change ran 72 tests on Linux with Python 3.12 and on Windows 
 | SD-04 | BOOKS | test_sample_books_name_every_author |
 
 The full suite ran 86 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed. In Linux screenshots the book form fits at 1366×768. The catalog cuts long author lists at the column edge. Dragging the edge of the heading shows the rest, and Edit shows every name.
+
+## Checking the tests
+
+Fifteen rules were broken one at a time in a copy of the code. The first check caught 12. It missed the password length and name length in AUTH-03 and the 14-day due date in RB-03. Three tests were added: test_password_needs_eight_characters, test_name_is_required_and_has_at_most_100_characters and test_reader_loan_is_due_in_14_days. A second check caught all 15. The suite now has 89 tests. All passed on Linux with Python 3.12 and on Windows with Python 3.13.
 
 ## Documentation
 

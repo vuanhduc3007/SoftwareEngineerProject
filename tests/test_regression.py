@@ -138,6 +138,21 @@ class ApplicationRegressionTests(unittest.TestCase):
             self.rows(table), [(str(member["id"]), "Reader", "reader@example.org", "")]
         )
 
+    def test_reader_loan_is_due_in_14_days(self):
+        book = self.add_book()
+        self.app.accounts.register("Reader", "reader@example.org", "test-password")
+        self.app._login("reader@example.org", "test-password")
+        self.select_book(book)
+        self.dialogs.askyesno.return_value = False
+        self.app._borrow()
+        self.assertEqual(self.app.loan_repository.list_loans(), [])
+
+        self.dialogs.askyesno.return_value = True
+        self.app._borrow()
+        loan, = self.app.loan_repository.list_loans()
+        lent, due = (date.fromisoformat(loan[key]) for key in ("checkout_date", "due_date"))
+        self.assertEqual(due - lent, timedelta(days=14))
+
     def test_admin_registration_and_invalid_credentials(self):
         accounts = self.app.accounts
         accounts.register("Second", "second@example.org", "password2", admin=True)
