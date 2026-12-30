@@ -18,7 +18,7 @@ As a librarian, I need to locate and maintain a book without losing its circulat
 
 ## Boundaries and verification
 
-One book ID represents one title. [spec 009](009-book-copies-3nf.md) defines its physical copies and the unique ISBN rule. The [catalog baseline](../requirements-and-acceptance.md) retains FR-01–FR-05. Search ignores case for Vietnamese letters. Accents remain significant.
+One book ID represents one title. [spec 009](009-book-copies-3nf.md) defines its physical copies and the unique ISBN rule. [Spec 010](010-authors.md) allows several authors. The [catalog baseline](../requirements-and-acceptance.md) retains FR-01–FR-05. Search ignores case for Vietnamese letters. Accents remain significant.
 
 See the [test matrix](../traceability-matrix.md) for implementation and evidence.
 
