@@ -25,7 +25,7 @@ Trình bày một luồng thư viện hoàn chỉnh: quản lý catalog và thà
 |---|---|---|
 | 0:00–0:45 | Nêu mục tiêu, stack và cách chạy app. | Ứng dụng desktop Python/Tkinter, dữ liệu cục bộ SQLite; tài khoản admin và reader có quyền riêng. |
 | 0:45–1:45 | Trên **Sách**, tìm sách theo title hoặc author, chọn **Bỏ lọc**. | Catalog tìm kiếm được; **Bỏ lọc** đưa danh sách về trạng thái đầy đủ. |
-| 1:45–2:30 | **Thêm** một sách test với title/author và 2 cuốn; cho thấy form từ chối trường bắt buộc trống nếu tiện. | Thêm sách, kiểm tra dữ liệu bắt buộc; ghi lại **Mã cuốn** mới nếu dùng sách này cho checkout. |
+| 1:45–2:30 | **Thêm** một sách test với title, hai tác giả cách nhau bằng dấu phẩy và 2 cuốn; cho thấy form từ chối trường bắt buộc trống nếu tiện. | Thêm sách, kiểm tra dữ liệu bắt buộc; ghi lại **Mã cuốn** mới nếu dùng sách này cho checkout. |
 | 2:30–3:15 | Mở **Thành viên**, tìm member test theo ID/tên hoặc tạo bằng **Thêm**. | Hồ sơ có ID để liên kết với giao dịch; member có lịch sử mượn được bảo vệ khỏi xóa nhầm. |
 | 3:15–4:15 | Mở **Mượn trả**, nhập **Mã cuốn**, **Mã thành viên**, **Hạn trả**; chọn **Cho mượn**. | Loan được tạo và hiển thị trong history; trạng thái ban đầu là **Đang mượn**. |
 | 4:15–5:00 | Mở **Báo cáo**, chỉ ra dashboard và dòng loan vừa tạo; chọn **Làm mới** nếu cần. | Tổng sách, thành viên, lượt mượn và các trạng thái được tính từ dữ liệu đã lưu. |

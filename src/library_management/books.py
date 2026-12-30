@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
+from .authors import delete_unused_authors, link_authors, split_authors
 from .database import connection_scope, initialize_database, search_key
 
 
@@ -21,7 +22,10 @@ class Book:
 
 
 SELECT_BOOKS = """
-    SELECT id, title, author, isbn, category,
+    SELECT id, title, isbn, category,
+        (SELECT group_concat(name, ', ') FROM (
+            SELECT a.name FROM book_authors AS ba JOIN authors AS a ON a.id = ba.author_id
+            WHERE ba.book_id = books.id ORDER BY ba.position)) AS author,
         (SELECT COUNT(*) FROM book_copies WHERE book_id = books.id) AS copies,
         (SELECT COUNT(*) FROM book_copies AS c WHERE c.book_id = books.id AND NOT EXISTS (
             SELECT 1 FROM loans WHERE copy_id = c.id AND return_date IS NULL)) AS available
@@ -40,6 +44,13 @@ class BookRepository:
         if not cleaned:
             raise ValueError(f"Hãy nhập {field}.")
         return cleaned
+
+    @staticmethod
+    def _clean_authors(value: str) -> list[str]:
+        names = split_authors(value)
+        if not names:
+            raise ValueError("Hãy nhập tác giả.")
+        return names
 
     @classmethod
     def _clean_optional(cls, value: str | None) -> str:
@@ -98,15 +109,14 @@ class BookRepository:
         self, title: str, author: str, isbn: str = "", category: str = "", copies: int = 1
     ) -> int:
         cleaned_title = self._clean_required(title, "tên sách")
-        cleaned_author = self._clean_required(author, "tác giả")
+        authors = self._clean_authors(author)
         if not 1 <= copies <= 100:
             raise ValueError("Số cuốn phải từ 1 đến 100.")
         with self._write() as connection:
             book_id = connection.execute(
-                "INSERT INTO books (title, author, isbn, category) VALUES (?, ?, ?, ?)",
+                "INSERT INTO books (title, isbn, category) VALUES (?, ?, ?)",
                 (
                     cleaned_title,
-                    cleaned_author,
                     self._clean_optional(isbn),
                     self._clean_optional(category),
                 ),
@@ -114,6 +124,7 @@ class BookRepository:
             connection.executemany(
                 "INSERT INTO book_copies (book_id) VALUES (?)", [(book_id,)] * copies
             )
+            link_authors(connection, book_id, authors)
         return book_id
 
     def update_book(
@@ -125,23 +136,24 @@ class BookRepository:
         category: str = "",
     ) -> bool:
         cleaned_title = self._clean_required(title, "tên sách")
-        cleaned_author = self._clean_required(author, "tác giả")
+        authors = self._clean_authors(author)
         with self._write() as connection:
             cursor = connection.execute(
                 """
                 UPDATE books
-                SET title = ?, author = ?, isbn = ?, category = ?,
+                SET title = ?, isbn = ?, category = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
                 """,
                 (
                     cleaned_title,
-                    cleaned_author,
                     self._clean_optional(isbn),
                     self._clean_optional(category),
                     book_id,
                 ),
             )
+            if cursor.rowcount:
+                link_authors(connection, book_id, authors)
         return cursor.rowcount > 0
 
     def delete_book(self, book_id: int) -> bool:
@@ -149,7 +161,9 @@ class BookRepository:
         try:
             with connection_scope(self.database_path) as connection:
                 connection.execute("DELETE FROM book_copies WHERE book_id = ?", (book_id,))
+                connection.execute("DELETE FROM book_authors WHERE book_id = ?", (book_id,))
                 cursor = connection.execute("DELETE FROM books WHERE id = ?", (book_id,))
+                delete_unused_authors(connection)
         except sqlite3.IntegrityError as error:
             raise ValueError("Sách này có lịch sử mượn nên không thể xóa.") from error
         return cursor.rowcount > 0

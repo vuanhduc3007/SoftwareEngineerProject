@@ -102,7 +102,7 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 
 | Criteria | Implementation | Evidence and limits |
 |---|---|---|
-| NF-01 | initialize_database | test_book_details_are_stored_once |
+| NF-01 | initialize_database | test_book_details_are_stored_once. Authors are covered by AU-01. |
 | NF-02 | UNIQUE_ISBN, BookRepository._write | test_isbn_identifies_one_book |
 | NF-03 | list_loans | test_one_edit_reaches_every_copy_and_loan |
 | CP-01 | BookForm, add_book | test_number_of_copies and test_book_form_asks_for_number_of_copies |
@@ -118,7 +118,30 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | MG-02, MG-03 | _separate_copies | test_upgrade_keeps_codes_loans_and_accounts |
 | MG-04 | _separate_copies | test_upgrade_saves_the_old_library_once and test_failed_upgrade_leaves_the_library_unchanged |
 
-The full suite ran 72 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed.
+The suite for this change ran 72 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed.
+
+## [Books with several authors](specs/010-authors.md)
+
+[Author names](../src/library_management/authors.py) · [Schema and upgrade](../src/library_management/database.py) · [Book repository](../src/library_management/books.py) · [Application](../src/library_management/app.py) · [Author tests](../tests/test_authors.py) · [Copy and upgrade tests](../tests/test_copies.py) · [Interface tests](../tests/test_interface.py) · [Sample data tests](../tests/test_sample_data.py)
+
+| Criteria | Implementation | Evidence and limits |
+|---|---|---|
+| AU-01 | AUTHOR_TABLES | test_authors_have_their_own_tables |
+| AU-02 | split_authors, BookForm | test_names_are_split_at_separators_but_not_suffixes, test_order_is_kept_and_repeats_are_ignored and test_book_form_takes_several_authors |
+| AU-03 | split_authors | test_names_are_split_at_separators_but_not_suffixes |
+| AU-04 | link_authors | test_stored_author_is_reused |
+| AU-05 | link_authors | test_order_is_kept_and_repeats_are_ignored |
+| AU-06 | add_book, update_book, BookForm._save | test_names_are_split_at_separators_but_not_suffixes, test_book_form_takes_several_authors and test_book_required_fields |
+| AU-07 | SELECT_BOOKS, list_books | test_search_finds_any_author |
+| AU-08 | link_authors | test_edit_replaces_authors_of_one_book |
+| AU-09 | link_authors | test_correcting_letter_case_reaches_every_book |
+| AU-10 | delete_unused_authors, delete_book | test_edit_replaces_authors_of_one_book, test_deleting_a_book_removes_only_unused_authors and test_refused_isbn_adds_no_author |
+| MA-01 | _separate_authors | test_upgrade_splits_authors_and_keeps_everything_else |
+| MA-02 | _upgrade | test_upgrade_saves_the_old_library_once and test_failed_upgrade_leaves_the_library_unchanged. A separate probe opened old libraries from four processes at once, 60 times, with no error. |
+| MA-03 | UPGRADES | test_upgrade_saves_the_old_library_once in the copy tests |
+| SD-04 | BOOKS | test_sample_books_name_every_author |
+
+The full suite ran 86 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed. In Linux screenshots the book form fits at 1366×768. The catalog cuts long author lists at the column edge. Dragging the edge of the heading shows the rest, and Edit shows every name.
 
 ## Documentation
 

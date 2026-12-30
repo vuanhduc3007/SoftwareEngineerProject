@@ -25,7 +25,7 @@ A table is in 3NF when every non-key column depends on the key, the whole key an
 
 | Table | Key | Other columns | Rules |
 |---|---|---|---|
-| books | id | title, author, isbn, category, created_at, updated_at | One row per title or edition. A filled-in ISBN is unique, so it is also a key and isbn → title no longer breaks 3NF. |
+| books | id | title, author, isbn, category, created_at, updated_at | One row per title or edition. [Spec 010](010-authors.md) later moves the author to its own tables. A filled-in ISBN is unique, so it is also a key and isbn → title no longer breaks 3NF. |
 | book_copies | id | book_id → books | One row per physical copy |
 | loans | id | copy_id → book_copies, member_id → members, checkout_date, due_date, return_date | No book_id column. It would depend on copy_id, not on the loan. |
 
@@ -35,7 +35,7 @@ Members and accounts do not change. The number of copies, the number available a
 
 | ID | Given / When | Expected result |
 |---|---|---|
-| NF-01 | Inspect the tables. | Title, author, ISBN and category exist only in books. Loans refers to a copy and has no book column. |
+| NF-01 | Inspect the tables. | Title, ISBN and category exist only in books. Authors are stored as in spec 010. Loans refers to a copy and has no book column. |
 | NF-02 | Save a book with an ISBN that another book has, ignoring hyphens, spaces and letter case. | Refuse, change nothing and point to adding a copy. Any number of books may have no ISBN. |
 | NF-03 | Edit the title of a book with several copies. | One change appears for every copy and in every past loan. |
 | CP-01 | Add a book and enter a number of copies from 1 to 100. The form starts at 1. | Save one book and that many copies, and show the new copy codes. Refuse any other value without saving. |
@@ -55,7 +55,7 @@ Members and accounts do not change. The number of copies, the number available a
 
 ## Boundaries and verification
 
-- Author is one line of text as printed on the book, and category is one label. Neither determines another column, so 3NF does not require separate tables for them.
+- Category is one label. It determines no other column, so 3NF does not require a separate table. This version also treated the author as one line of text. [Spec 010](010-authors.md) replaces that.
 - An account keeps its own name and email. They identify the login and may differ from the contact details in Members ([spec 006](006-authentication.md)).
 - Books without an ISBN are not combined when they are added, because the same title can be a different edition.
 - Books in the totals now counts titles, not physical copies. Available counts titles with a free copy.
