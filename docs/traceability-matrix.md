@@ -141,7 +141,7 @@ The suite for this change ran 72 tests on Linux with Python 3.12 and on Windows 
 | MA-03 | UPGRADES | test_upgrade_saves_the_old_library_once in the copy tests |
 | SD-04 | BOOKS | test_sample_books_name_every_author |
 
-The full suite ran 86 tests on Linux with Python 3.12, all passed. The Windows run is pending. In Linux screenshots the book form fits at 1366×768. The catalog cuts long author lists at the column edge. Dragging the edge of the heading shows the rest, and Edit shows every name.
+The full suite ran 86 tests on Linux with Python 3.12 and on Windows with Python 3.13, all passed. In Linux screenshots the book form fits at 1366×768. The catalog cuts long author lists at the column edge. Dragging the edge of the heading shows the rest, and Edit shows every name.
 
 ## Documentation
 
