@@ -97,6 +97,9 @@ class BookForm(tk.Toplevel):
             field = RoundedEntry(content, textvariable=variable, width=400,
                                  exact_keys=variable is self.copies_var)
             field.pack(fill="x")
+            if variable is self.author_var:
+                tk.Label(content, text="Nhiều tác giả thì ngăn cách bằng dấu phẩy.", bg=COLOR_BG,
+                         fg=COLOR_MUTED, font=FONT_SMALL).pack(anchor="w", pady=(dp(3), 0))
             if index == 0:
                 self._first_entry = field.entry
 

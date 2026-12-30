@@ -153,6 +153,25 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(self.app.repository.list_books()[0].copies, 3)
         self.assertIn("Mã cuốn: 1, 2, 3.", self.app.status_var.get())
 
+    def test_book_form_takes_several_authors(self):
+        """AU-02, AU-06"""
+        form = BookForm(self.app, self.app._save_book)
+        labels = [w.cget("text") for w in walk(form) if w.winfo_class() == "Label"]
+        self.assertTrue(any("dấu phẩy" in text for text in labels))
+        form.title_var.set("The Pragmatic Programmer")
+        form.author_var.set(" , ;")
+        form._save()
+        self.assertTrue(form.winfo_exists())
+        self.assertEqual(self.app.repository.list_books(), [])
+        form.author_var.set("David Thomas; Andrew Hunt")
+        form._save()
+        self.assertFalse(form.winfo_exists())
+        self.assertEqual(self.rows(self.app.book_table)[0][2], "David Thomas, Andrew Hunt")
+        # Saving the edit form without changes keeps both authors.
+        edit = BookForm(self.app, self.app._save_book, self.app.repository.list_books()[0])
+        edit._save()
+        self.assertEqual(self.app.repository.list_books()[0].author, "David Thomas, Andrew Hunt")
+
     def test_copies_window(self):
         """CP-02, CP-03, CP-04, CP-05, CP-09"""
         window = self.open_copies(copies="2")

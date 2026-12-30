@@ -11,7 +11,7 @@ from .books import BookRepository
 from .database import default_database_path
 from .members import MemberRepository
 
-# Title, author, ISBN, category
+# Title, authors, ISBN, category
 BOOKS = (
     ("Dế Mèn phiêu lưu ký", "Tô Hoài", "", "Thiếu nhi"),
     ("Cho tôi xin một vé đi tuổi thơ", "Nguyễn Nhật Ánh", "", "Thiếu nhi"),
@@ -25,12 +25,12 @@ BOOKS = (
     ("Nhà giả kim", "Paulo Coelho", "", "Văn học"),
     ("Clean Code", "Robert C. Martin", "9780132350884", "Software"),
     ("Refactoring", "Martin Fowler", "9780134757599", "Software"),
-    ("Design Patterns", "Erich Gamma et al.", "9780201633610", "Software"),
+    ("Design Patterns", "Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides", "9780201633610", "Software"),
     ("The Pragmatic Programmer", "David Thomas, Andrew Hunt", "9780135957059", "Software"),
     ("Code Complete", "Steve McConnell", "9780735619678", "Software"),
     ("The Mythical Man-Month", "Frederick P. Brooks Jr.", "9780201835953", "Software"),
     ("Software Engineering", "Ian Sommerville", "9780133943030", "Software"),
-    ("Introduction to Algorithms", "Thomas H. Cormen et al.", "9780262033848", "Computer science"),
+    ("Introduction to Algorithms", "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein", "9780262033848", "Computer science"),
     ("Sapiens", "Yuval Noah Harari", "", "History"),
     ("A Brief History of Time", "Stephen Hawking", "", "Science"),
 )

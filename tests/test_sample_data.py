@@ -41,6 +41,14 @@ class SampleDataTests(unittest.TestCase):
                     add_sample_data(path)
                 self.assertEqual(len(books.list_books()) + len(members.list_members()), 1)
 
+    def test_sample_books_name_every_author(self):
+        """SD-04"""
+        add_sample_data(self.path)
+        authors = {book.title: book.author for book in BookRepository(self.path).list_books()}
+        self.assertEqual(authors["The Pragmatic Programmer"], "David Thomas, Andrew Hunt")
+        self.assertEqual(authors["Design Patterns"].count(","), 3)
+        self.assertFalse([name for name in authors.values() if "et al" in name])
+
     def test_sample_records_are_placeholders_with_valid_isbns(self):
         """SD-03"""
         for _name, email, phone in MEMBERS:

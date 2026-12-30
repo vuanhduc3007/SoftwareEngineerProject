@@ -21,6 +21,8 @@ flowchart TD
     Export --> File["Selected CSV file"]
     Auth --> DB["database.py · SQLite"]
     Catalog --> DB
+    Catalog --> Names["authors.py · author names and links"]
+    DB --> Names
     Loans --> DB
     Reports --> DB
 ```

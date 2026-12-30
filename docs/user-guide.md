@@ -30,8 +30,8 @@ Email là thông tin đăng nhập lưu trong máy; ứng dụng không gửi em
 ### Quản lý sách (admin)
 
 1. Ở **Sách**, nhập từ khóa vào ô **Tìm kiếm** để tìm theo tên sách, tác giả, ISBN hoặc thể loại; **Bỏ lọc** hiện lại toàn bộ catalog.
-2. Chọn **Thêm**, nhập **Tên sách** và **Tác giả** (bắt buộc); **ISBN** và **Thể loại** là tùy chọn. Nhập **Số cuốn** thư viện có (1–100). Chọn **Lưu**; thanh trạng thái hiện các **Mã cuốn** mới.
-3. Chọn dòng sách rồi **Sửa** để cập nhật. Có thể double-click vào một dòng dữ liệu để mở form sửa.
+2. Chọn **Thêm**, nhập **Tên sách** và **Tác giả** (bắt buộc); **ISBN** và **Thể loại** là tùy chọn. Sách có nhiều tác giả thì ngăn cách bằng dấu phẩy, ví dụ `David Thomas, Andrew Hunt`. Nhập **Số cuốn** thư viện có (1–100). Chọn **Lưu**; thanh trạng thái hiện các **Mã cuốn** mới.
+3. Chọn dòng sách rồi **Sửa** để cập nhật. Có thể double-click vào một dòng dữ liệu để mở form sửa. Sửa chữ hoa, chữ thường trong tên tác giả sẽ áp dụng cho mọi sách của tác giả đó; đổi sang tên khác chỉ áp dụng cho sách đang sửa.
 4. Chọn dòng rồi **Xóa**. Xác nhận trong hộp thoại để xóa. Sách có lịch sử mượn không thể bị xóa.
 5. Mỗi dòng là một đầu sách. Cột **Còn/Tổng** cho biết số cuốn đang có sẵn trên tổng số cuốn.
 6. Chọn dòng sách rồi **Các cuốn** để xem mã từng cuốn và người đang mượn. **Thêm cuốn** khi thư viện có thêm cuốn của sách đó, **Xóa cuốn** khi một cuốn không còn. Không xóa được cuốn cuối cùng hoặc cuốn có lịch sử mượn.
@@ -71,6 +71,6 @@ Các ô họ tên, tên sách và tìm kiếm dùng được bộ gõ tiếng Vi
 
 ## 4. Lưu ý dữ liệu
 
-Accounts, books, copies và loans dùng chung một cơ sở dữ liệu SQLite theo tài khoản Windows. Đây là ứng dụng desktop lưu cục bộ, không đồng bộ giữa nhiều máy. Đóng ứng dụng không xóa dữ liệu. Sao lưu file `library.db` khi cần giữ hoặc chuyển dữ liệu; tránh sửa file trực tiếp khi ứng dụng đang chạy.
+Accounts, books, authors, copies và loans dùng chung một cơ sở dữ liệu SQLite theo tài khoản Windows. Đây là ứng dụng desktop lưu cục bộ, không đồng bộ giữa nhiều máy. Đóng ứng dụng không xóa dữ liệu. Sao lưu file `library.db` khi cần giữ hoặc chuyển dữ liệu; tránh sửa file trực tiếp khi ứng dụng đang chạy.
 
-Khi mở thư viện của phiên bản cũ, ứng dụng tự chuyển dữ liệu một lần. Mỗi dòng sách cũ thành một cuốn với **Mã cuốn** bằng mã sách cũ. Bản cũ được giữ trong file `library-before-copies.db` ở cùng thư mục. Hãy đóng mọi cửa sổ của phiên bản cũ trước khi mở phiên bản mới.
+Khi mở thư viện của phiên bản cũ, ứng dụng tự chuyển dữ liệu một lần. Mỗi dòng sách cũ thành một cuốn với **Mã cuốn** bằng mã sách cũ. Dòng tác giả được tách thành từng tên tại dấu phẩy hoặc dấu chấm phẩy. Trước mỗi bước, bản cũ được giữ ở cùng thư mục trong file `library-before-copies.db` hoặc `library-before-authors.db`. Dòng ghi “et al.” không có tên các tác giả còn lại, nên hãy dùng **Sửa** để nhập đủ. Hãy đóng mọi cửa sổ của phiên bản cũ trước khi mở phiên bản mới.

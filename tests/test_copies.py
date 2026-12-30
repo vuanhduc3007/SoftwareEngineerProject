@@ -67,7 +67,7 @@ class CopyTests(unittest.TestCase):
             columns["loans"],
             {"id", "copy_id", "member_id", "checkout_date", "due_date", "return_date"},
         )
-        for column in ("title", "author", "isbn", "category"):
+        for column in ("title", "isbn", "category"):
             self.assertEqual([t for t, names in columns.items() if column in names], ["books"])
 
     def test_isbn_identifies_one_book(self):
@@ -194,7 +194,8 @@ class UpgradeTests(unittest.TestCase):
         MemberRepository(self.path).add_member("Bình", phone="0900 000 001")
         with connection_scope(self.path) as connection:
             connection.executescript(
-                "DROP TABLE loans; DROP TABLE book_copies; DROP TABLE books;" + OLD_TABLES)
+                "DROP TABLE loans; DROP TABLE book_copies; DROP TABLE book_authors;"
+                "DROP TABLE authors; DROP TABLE books;" + OLD_TABLES)
             connection.executemany(
                 "INSERT INTO books (id, title, author, isbn, category) VALUES (?, ?, ?, ?, ?)",
                 self.BOOKS)
@@ -229,7 +230,7 @@ class UpgradeTests(unittest.TestCase):
         new = self.path.with_name("new.db")
         BookRepository(new)
         BookRepository(self.path)
-        for table in ("books", "book_copies", "loans"):
+        for table in ("books", "book_copies", "loans", "authors", "book_authors"):
             for pragma in ("table_info", "foreign_key_list"):
                 sql = f"PRAGMA {pragma}({table})"
                 self.assertEqual(query(self.path, sql), query(new, sql))
@@ -237,8 +238,13 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(query(self.path, indexes), query(new, indexes))
 
     def test_upgrade_saves_the_old_library_once(self):
-        """MG-04"""
+        """MG-04, MA-03"""
         BookRepository(self.path)
+        # The second step saves the library after copies were separated, before authors.
+        between = self.path.with_name("library-before-authors.db")
+        self.assertEqual(query(between, "SELECT id, author FROM books ORDER BY id"),
+                         [(1, "Nguyễn Nhật Ánh"), (2, "Robert Martin"), (7, "Somebody")])
+        self.assertEqual(len(query(between, "SELECT id FROM book_copies")), 5)
         old = query(self.backup, "SELECT id, title, author, isbn, category FROM books ORDER BY id")
         self.assertEqual(old, list(self.BOOKS))
         self.assertEqual(query(self.backup, "SELECT * FROM loans ORDER BY id"), list(self.LOANS))
