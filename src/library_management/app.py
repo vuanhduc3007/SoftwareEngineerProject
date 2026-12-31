@@ -57,6 +57,16 @@ def _card(parent: tk.Misc) -> tk.Frame:
                     highlightbackground=COLOR_BORDER, highlightcolor=COLOR_BORDER, padx=dp(16), pady=dp(14))
 
 
+class Page(tk.Frame):
+    """A screen shown beside the sidebar. Its parent is the main window."""
+
+    def __init__(self, parent: tk.Misc) -> None:
+        super().__init__(parent, bg=COLOR_PAGE)
+
+    def refresh(self) -> None:
+        """Reload data that may have changed while another page was open."""
+
+
 class BookForm(tk.Toplevel):
     def __init__(
         self,
@@ -139,17 +149,14 @@ class ConfirmDeleteDialog(MessageDialog):
                          "Xóa", "Hủy", danger=True)
 
 
-class CopyWindow(tk.Toplevel):
+class CopyPage(Page):
     """Lists the physical copies of one book."""
 
-    def __init__(self, parent: tk.Misc, repository: BookRepository, book: Book) -> None:
+    def __init__(self, parent: tk.Misc, repository: BookRepository, book: Book,
+                 on_back) -> None:
         super().__init__(parent)
         self.repository = repository
         self.book = book
-        self.title("Các cuốn")
-        fit_window(self, 760, 460, 640, 360)
-        self.configure(bg=COLOR_PAGE)
-        self.transient(parent)
         self.status = tk.StringVar()
         _status_bar(self, self.status).pack(side="bottom", fill="x")
         content = tk.Frame(self, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
@@ -157,7 +164,8 @@ class CopyWindow(tk.Toplevel):
         buttons = tk.Frame(content, bg=COLOR_PAGE)
         RoundedButton(buttons, "Thêm cuốn", self._add, "primary").pack(side="left")
         RoundedButton(buttons, "Xóa cuốn", self._delete, "danger").pack(
-            side="left", padx=(dp(8), 0))
+            side="left", padx=dp(8))
+        RoundedButton(buttons, "Quay lại", on_back).pack(side="left")
         tk.Label(content, text=book.title, bg=COLOR_PAGE, fg=COLOR_TEXT, font=FONT_TITLE,
                  justify="left", wraplength=dp(590)).pack(anchor="w")
         tk.Label(content, text="Mỗi cuốn sách thật có một mã riêng để cho mượn",
@@ -213,15 +221,11 @@ class CopyWindow(tk.Toplevel):
         self._changed(f"Đã xóa cuốn số {selected[0]}.")
 
 
-class MemberWindow(tk.Toplevel):
+class MemberPage(Page):
     SEARCH_PLACEHOLDER = "Nhập họ tên hoặc mã thành viên"
 
     def __init__(self, parent: tk.Misc, repository: MemberRepository) -> None:
         super().__init__(parent)
-        self.title("Thành viên")
-        fit_window(self, 900, 640, 760, 540)
-        self.configure(bg=COLOR_PAGE)
-        self.transient(parent)
         self.repository = repository
         self.query = tk.StringVar(self)
         self.status = tk.StringVar(self)
@@ -292,6 +296,9 @@ class MemberWindow(tk.Toplevel):
     def _on_search_focus_out(self, _event=None) -> None:
         if not self.query.get().strip():
             self._set_search_placeholder()
+
+    def refresh(self) -> None:
+        self._refresh()
 
     def _refresh(self) -> None:
         query = self.query.get().strip()
@@ -375,7 +382,7 @@ class MemberWindow(tk.Toplevel):
         self.status.set(f"Đã lưu thành viên số {member_id}.")
 
 
-class LoanWindow(tk.Toplevel):
+class LoanPage(Page):
     def __init__(
         self,
         parent: tk.Misc,
@@ -384,12 +391,8 @@ class LoanWindow(tk.Toplevel):
         reports: bool = False,
     ) -> None:
         super().__init__(parent)
-        self.title("Báo cáo" if reports else "Mượn trả")
         self.database_path = database_path
         self.reports = reports
-        fit_window(self, 1000, 640, 920, 520)
-        self.configure(bg=COLOR_PAGE)
-        self.transient(parent)
 
         self.book_repository = BookRepository(database_path)
         self.member_repository = MemberRepository(database_path)
@@ -547,6 +550,9 @@ class LoanWindow(tk.Toplevel):
         self._refresh_history()
         self._set_status(f"Đã xuất {count} lượt mượn vào {Path(destination).name}.")
 
+    def refresh(self) -> None:
+        self._refresh_history()
+
     def _refresh_history(self) -> None:
         rows = loan_report(self.loan_repository)
         if not self.reports:
@@ -562,6 +568,31 @@ class LoanWindow(tk.Toplevel):
             self._set_status("Chưa có lượt mượn nào.")
 
 
+class MyLoansPage(Page):
+    """Lists the loans of the signed-in reader."""
+
+    def __init__(self, parent: tk.Misc, repository: LoanRepository, member_id: int) -> None:
+        super().__init__(parent)
+        self.repository = repository
+        self.member_id = member_id
+        content = tk.Frame(self, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
+        content.pack(fill="both", expand=True)
+        _page_title(content, "Lịch sử mượn", "Trả sách tại quầy thư viện").pack(
+            fill="x", pady=(0, dp(16)))
+        self.loans = DataTable(content, (
+            ("book", "Sách", 270), ("borrowed", "Ngày mượn", 120), ("due", "Hạn trả", 120),
+            ("returned", "Ngày trả", 120), ("status", "Trạng thái", 110),
+        ), has_status=True)
+        self.loans.pack(fill="both", expand=True)
+
+    def refresh(self) -> None:
+        self.loans.set_rows([
+            (loan["book_title"], loan["checkout_date"], loan["due_date"],
+             loan["return_date"] or "-", self.repository.loan_status(loan))
+            for loan in self.repository.list_loans(member_id=self.member_id)
+        ], "Bạn chưa mượn sách nào.")
+
+
 class LibraryApplication(tk.Tk):
     SEARCH_PLACEHOLDER = "Nhập tên sách, tác giả, ISBN hoặc thể loại"
 
@@ -569,7 +600,7 @@ class LibraryApplication(tk.Tk):
         super().__init__()
         self.title("Hệ thống quản lý thư viện")
         configure_styles(self)
-        fit_window(self, 1120, 700, 940, 560)
+        fit_window(self, 1210, 700, 1130, 560)
         self.configure(bg=COLOR_PAGE)
 
         self.database_path = database_path or default_database_path()
@@ -588,6 +619,9 @@ class LibraryApplication(tk.Tk):
     def _clear_screen(self):
         for widget in self.winfo_children():
             widget.destroy()
+        self.page: Page | None = None
+        self._pages: dict[str, Page] = {}
+        self._nav_items: dict[str, NavItem] = {}
 
     def _show_form(self, mode):
         self.accounts.logout()
@@ -617,11 +651,12 @@ class LibraryApplication(tk.Tk):
         admin = self.accounts.current.role == "admin"
         self.columnconfigure(1, weight=1)
         self.rowconfigure(0, weight=1)
-        self._build_sidebar(admin).grid(row=0, column=0, rowspan=2, sticky="ns")
-        _status_bar(self, self.status_var).grid(row=1, column=1, sticky="ew")
+        self._build_sidebar(admin).grid(row=0, column=0, sticky="ns")
 
-        content = tk.Frame(self, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
-        content.grid(row=0, column=1, sticky="nsew")
+        catalog = self._pages["Sách"] = Page(self)
+        _status_bar(catalog, self.status_var).pack(side="bottom", fill="x")
+        content = tk.Frame(catalog, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
+        content.pack(fill="both", expand=True)
         content.columnconfigure(0, weight=1)
         content.rowconfigure(3, weight=1)
 
@@ -664,6 +699,7 @@ class LibraryApplication(tk.Tk):
         self.book_table = self.books.tree
         if admin:
             self.book_table.bind("<Double-1>", self._on_table_double_click)
+        self._open_catalog()
 
     def _build_sidebar(self, admin: bool) -> tk.Frame:
         account = self.accounts.current
@@ -674,13 +710,14 @@ class LibraryApplication(tk.Tk):
         tk.Label(sidebar, text="Hệ thống quản lý", bg=COLOR_SIDEBAR, fg=COLOR_SIDEBAR_TEXT,
                  font=FONT, padx=dp(12)).pack(anchor="w", pady=(0, dp(20)))
 
-        pages = [("Sách", None), ("Lịch sử mượn", self._my_loans)]
+        pages = [("Sách", self._open_catalog), ("Lịch sử mượn", self._my_loans)]
         if admin:
-            pages = [("Sách", None), ("Mượn trả", self._open_loans),
+            pages = [("Sách", self._open_catalog), ("Mượn trả", self._open_loans),
                      ("Thành viên", self._open_members),
                      ("Báo cáo", self._open_reports), ("Thêm quản trị viên", self._new_admin)]
         for text, command in pages:
-            NavItem(sidebar, text, command).pack(fill="x", pady=(0, dp(4)))
+            item = self._nav_items[text] = NavItem(sidebar, text, command)
+            item.pack(fill="x", pady=(0, dp(4)))
 
         NavItem(sidebar, "Đăng xuất", lambda: self._show_form("login")).pack(side="bottom", fill="x")
         tk.Label(sidebar, text="Quản trị viên" if admin else "Độc giả", bg=COLOR_SIDEBAR, fg=COLOR_SIDEBAR_TEXT,
@@ -690,7 +727,7 @@ class LibraryApplication(tk.Tk):
         return sidebar
 
     def _refresh_catalog(self) -> None:
-        """Reload books and totals after another window changed them, keeping the selection."""
+        """Reload books and totals after another page changed them, keeping the selection."""
         if self.accounts.current is None:
             return
         selected = [self._book_ids[self.book_table.index(row)]
@@ -737,40 +774,48 @@ class LibraryApplication(tk.Tk):
         self._search()
         self._set_status(f"Đã mượn “{book.title}”. Hạn trả: {due}.")
 
-    def _my_loans(self):
+    def _show_page(self, name: str, page: Page) -> None:
+        """Show a page in the main window and mark its sidebar entry."""
+        previous = self.page
+        if previous is page:
+            return
+        if previous in self._pages.values():
+            previous.grid_remove()
+        elif previous is not None:
+            previous.destroy()
+        self.page = page
+        page.grid(row=0, column=1, sticky="nsew")
+        for text, item in self._nav_items.items():
+            item.set_current(text == name)
+        # Keep typed keys out of an input on the hidden page.
+        page.focus_set()
+
+    def _open_page(self, name: str, build) -> None:
+        """Open a page, keeping what was typed there earlier in this session."""
+        if name not in self._pages:
+            self._pages[name] = build()
+        self._pages[name].refresh()
+        self._show_page(name, self._pages[name])
+
+    def _open_catalog(self) -> None:
+        self._show_page("Sách", self._pages["Sách"])
+
+    def _my_loans(self) -> None:
         reader = self.accounts.require("reader")
-        window = tk.Toplevel(self)
-        window.title("Lịch sử mượn")
-        fit_window(window, 860, 460, 720, 360)
-        window.configure(bg=COLOR_PAGE)
-        content = tk.Frame(window, bg=COLOR_PAGE, padx=dp(24), pady=dp(20))
-        content.pack(fill="both", expand=True)
-        _page_title(content, "Lịch sử mượn", "Trả sách tại quầy thư viện").pack(
-            fill="x", pady=(0, dp(16)))
-        window.loans = DataTable(content, (
-            ("book", "Sách", 270), ("borrowed", "Ngày mượn", 120), ("due", "Hạn trả", 120),
-            ("returned", "Ngày trả", 120), ("status", "Trạng thái", 110),
-        ), has_status=True)
-        window.loans.pack(fill="both", expand=True)
-        window.loans.set_rows([
-            (loan["book_title"], loan["checkout_date"], loan["due_date"],
-             loan["return_date"] or "-", self.loan_repository.loan_status(loan))
-            for loan in self.loan_repository.list_loans(member_id=reader.member_id)
-        ], "Bạn chưa mượn sách nào.")
-        window.transient(self)
-        window.grab_set()
+        self._open_page("Lịch sử mượn",
+                        lambda: MyLoansPage(self, self.loan_repository, reader.member_id))
 
     def _open_members(self) -> None:
         self.accounts.require("admin")
-        MemberWindow(self, self.member_repository)
+        self._open_page("Thành viên", lambda: MemberPage(self, self.member_repository))
 
     def _open_reports(self) -> None:
         self.accounts.require("admin")
-        LoanWindow(self, self.database_path, reports=True)
+        self._open_page("Báo cáo", lambda: LoanPage(self, self.database_path, reports=True))
 
     def _open_loans(self) -> None:
         self.accounts.require("admin")
-        LoanWindow(self, self.database_path)
+        self._open_page("Mượn trả", lambda: LoanPage(self, self.database_path))
 
     def _set_placeholder(self) -> None:
         self._has_placeholder = True
@@ -842,7 +887,7 @@ class LibraryApplication(tk.Tk):
         self.accounts.require("admin")
         book = self._selected_book()
         if book:
-            CopyWindow(self, self.repository, book)
+            self._show_page("Sách", CopyPage(self, self.repository, book, self._open_catalog))
 
     def _add_book(self) -> None:
         self.accounts.require("admin")

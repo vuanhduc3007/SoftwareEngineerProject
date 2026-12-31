@@ -1,6 +1,3 @@
-# Local accounts
-
-Retrospective specification for the account extension in 3.4.
 
 ## User story
 

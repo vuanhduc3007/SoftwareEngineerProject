@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from library_management import dialogs
 from library_management.app import (
-    BookForm, ConfirmDeleteDialog, CopyWindow, LibraryApplication, LoanWindow, MemberWindow,
+    BookForm, ConfirmDeleteDialog, CopyPage, LibraryApplication, LoanPage, MemberPage, Page,
 )
 from library_management.theme import COLOR_BG, COLOR_ROW_ALT, COLOR_ROW_SELECTED, COLOR_TEXT
 from library_management.widgets import DataTable, NavItem, RoundedButton, RoundedEntry
@@ -95,15 +95,15 @@ class InterfaceTests(unittest.TestCase):
         self.sign_in("reader")
         self.assertEqual(self.totals(), {"Books": 6, "Available": 2, "My loans": 2, "Overdue": 1})
 
-    def test_totals_follow_changes_in_other_windows(self):
+    def test_totals_follow_changes_on_other_pages(self):
         """UI-03"""
         self.app._save_book(None, "Book", "Author", "", "")
-        members = MemberWindow(self.app, self.app.member_repository)
+        members = MemberPage(self.app, self.app.member_repository)
         members.fields[0].set("New member")
         members._save()
         self.assertEqual(self.totals(), {"Books": 1, "Members": 2, "On loan": 0, "Overdue": 0})
 
-        loans = LoanWindow(self.app, self.path)
+        loans = LoanPage(self.app, self.path)
         loans.copy_id_var.set("1")
         loans.member_id_var.set("1")
         loans._checkout()
@@ -126,8 +126,8 @@ class InterfaceTests(unittest.TestCase):
         self.app._save_book(None, "Mắt biếc", "Nguyễn Nhật Ánh", "", "", **details)
         self.app.book_table.selection_set(self.app.book_table.get_children()[-1])
         self.app._open_copies()
-        window = self.app.winfo_children()[-1]
-        self.assertIsInstance(window, CopyWindow)
+        window = self.app.page
+        self.assertIsInstance(window, CopyPage)
         window.wait_window = lambda _window=None: None
         return window
 
@@ -172,7 +172,7 @@ class InterfaceTests(unittest.TestCase):
         edit._save()
         self.assertEqual(self.app.repository.list_books()[0].author, "David Thomas, Andrew Hunt")
 
-    def test_copies_window(self):
+    def test_copies_page(self):
         """CP-02, CP-03, CP-04, CP-05, CP-09"""
         window = self.open_copies(copies="2")
         yesterday = date.today() - timedelta(days=1)
@@ -185,7 +185,7 @@ class InterfaceTests(unittest.TestCase):
         # The catalog follows the change and keeps the selected book.
         self.assertEqual(self.rows(self.app.book_table)[0][-1], "2/3")
         self.assertEqual(len(self.app.book_table.selection()), 1)
-        loans = LoanWindow(self.app, self.path)
+        loans = LoanPage(self.app, self.path)
         self.assertEqual(self.rows(loans.loan_table)[0][:3], ("1", "1", "Mắt biếc"))
 
         with patch("library_management.app.ConfirmDeleteDialog") as dialog, \
@@ -220,7 +220,7 @@ class InterfaceTests(unittest.TestCase):
     def test_reports_totals_are_separate_and_match_rows(self):
         """UI-04"""
         self.add_loans()
-        reports = LoanWindow(self.app, self.path, reports=True)
+        reports = LoanPage(self.app, self.path, reports=True)
         values = {label: int(value.get()) for label, value in reports.totals.values.items()}
         statuses = [reports.loan_table.set(row, "status") for row in reports.loan_table.get_children()]
         self.assertEqual(
@@ -232,7 +232,7 @@ class InterfaceTests(unittest.TestCase):
     def test_status_is_text_with_supporting_color(self):
         """UI-05"""
         self.add_loans()
-        tree = LoanWindow(self.app, self.path).loan_table
+        tree = LoanPage(self.app, self.path).loan_table
         seen = {tree.set(row, "status"): tree.item(row, "tags")[0] for row in tree.get_children()}
         self.assertEqual(seen, {"Đang mượn": "Active", "Quá hạn": "Overdue", "Đã trả": "Returned"})
         colors = {tag: str(tree.tag_configure(tag, "foreground")) for tag in seen.values()}
@@ -248,10 +248,10 @@ class InterfaceTests(unittest.TestCase):
         """UI-06"""
         tables = [
             (self.app.books, "Không tìm thấy sách."),
-            (LoanWindow(self.app, self.path).loans, "Chưa có lượt mượn nào."),
-            (LoanWindow(self.app, self.path, reports=True).loans, "Chưa có lượt mượn nào."),
+            (LoanPage(self.app, self.path).loans, "Chưa có lượt mượn nào."),
+            (LoanPage(self.app, self.path, reports=True).loans, "Chưa có lượt mượn nào."),
         ]
-        members = MemberWindow(self.app, self.app.member_repository)
+        members = MemberPage(self.app, self.app.member_repository)
         members._on_search_focus_in()
         members.query.set("absent")
         members._refresh()
@@ -265,8 +265,7 @@ class InterfaceTests(unittest.TestCase):
 
         self.sign_in("reader")
         self.app._my_loans()
-        window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel))
-        self.assertEqual(window.loans.empty_label.cget("text"), "Bạn chưa mượn sách nào.")
+        self.assertEqual(self.app.page.loans.empty_label.cget("text"), "Bạn chưa mượn sách nào.")
 
     def test_buttons_work_from_the_keyboard(self):
         """UI-07"""
@@ -284,9 +283,7 @@ class InterfaceTests(unittest.TestCase):
                     control.event_generate(key)
                     self.assertEqual(calls, [1])
         for widget in walk(self.app):
-            if isinstance(widget, RoundedButton) or (
-                isinstance(widget, NavItem) and widget.cget("text") != "Sách"
-            ):
+            if isinstance(widget, (RoundedButton, NavItem)):
                 self.assertEqual(int(widget.cget("takefocus")), 1)
 
     def test_return_on_cancel_does_not_delete(self):
@@ -301,31 +298,118 @@ class InterfaceTests(unittest.TestCase):
         self.assertFalse(dialog.winfo_exists())
         self.assertFalse(dialog.confirmed)
 
-    def test_windows_fit_screen_and_show_every_column(self):
-        """UI-09"""
-        members = MemberWindow(self.app, self.app.member_repository)
-        loans = LoanWindow(self.app, self.path)
-        reports = LoanWindow(self.app, self.path, reports=True)
+    def toplevels(self):
+        return [w for w in walk(self.app) if isinstance(w, tk.Toplevel)]
+
+    def current_nav(self):
+        return [w.cget("text") for w in walk(self.app) if isinstance(w, NavItem) and w.current]
+
+    def test_pages_open_in_the_main_window(self):
+        """UI-13"""
+        self.app._save_book(None, "Book", "Author", "", "")
+        for role, names in (("admin", ("Mượn trả", "Thành viên", "Báo cáo", "Sách")),
+                            ("reader", ("Lịch sử mượn", "Sách"))):
+            self.sign_in(role)
+            self.app.update()
+            self.assertEqual(self.current_nav(), ["Sách"])
+            for name in names:
+                with self.subTest(role=role, page=name):
+                    item = next(w for w in walk(self.app)
+                                if isinstance(w, NavItem) and w.cget("text") == name)
+                    item.event_generate("<ButtonRelease-1>")
+                    self.app.update()
+                    self.assertEqual(self.toplevels(), [])
+                    self.assertEqual(self.current_nav(), [name])
+                    shown = [w for w in self.app.winfo_children()
+                             if isinstance(w, Page) and w.winfo_ismapped()]
+                    self.assertEqual(shown, [self.app.page])
+
+    def test_copies_page_returns_to_the_catalog(self):
+        """UI-13"""
+        catalog = self.app.page
         copies = self.open_copies()
-        for window, table in ((self.app, self.app.books), (members, members.members),
-                              (loans, loans.loans), (reports, reports.loans),
-                              (copies, copies.copies)):
-            with self.subTest(window=window.title()):
-                window.update()
-                self.assertLessEqual(window.winfo_width(), window.winfo_screenwidth())
-                self.assertLessEqual(window.winfo_height(), window.winfo_screenheight())
-                window.geometry("{}x{}".format(*window.minsize()))
-                window.update()
+        self.assertEqual(self.toplevels(), [])
+        self.assertEqual(self.current_nav(), ["Sách"])
+        next(w for w in walk(copies)
+             if isinstance(w, RoundedButton) and w._text == "Quay lại")._command()
+        self.assertIs(self.app.page, catalog)
+        self.assertFalse(copies.winfo_exists())
+        self.assertEqual(len(self.app.book_table.selection()), 1)
+
+    def test_pages_keep_input_and_show_current_data(self):
+        """UI-14"""
+        self.app._save_book(None, "Book", "Author", "", "")
+        self.app._open_loans()
+        desk = self.app.page
+        desk.copy_id_var.set("1")
+        self.app._open_reports()
+        reports = self.app.page
+        self.app._open_catalog()
+        self.app._open_loans()
+        self.assertIs(self.app.page, desk)
+        self.assertEqual(desk.copy_id_var.get(), "1")
+        desk.member_id_var.set("1")
+        desk._checkout()
+        self.app._open_reports()
+        self.assertIs(self.app.page, reports)
+        self.assertEqual(reports.totals.values["Active"].get(), "1")
+        # Another account never sees what was typed before.
+        self.sign_in("admin")
+        self.app._open_loans()
+        self.assertEqual(self.app.page.copy_id_var.get(), "")
+
+    def test_hidden_page_gets_no_keys(self):
+        """UI-14"""
+        self.app.update()
+        self.app.search_entry.focus_force()
+        self.app.update()
+        self.app._open_members()
+        self.app.update()
+        self.assertEqual(self.app.focus_get(), self.app.page)
+
+    def test_pages_fit_screen_and_show_every_column(self):
+        """UI-09"""
+        def pages():
+            yield "catalog", self.app.books
+            self.app._open_members()
+            yield "members", self.app.page.members
+            self.app._open_loans()
+            yield "checkout", self.app.page.loans
+            self.app._open_reports()
+            yield "reports", self.app.page.loans
+            self.open_copies()
+            yield "copies", self.app.page.copies
+            self.sign_in("reader")
+            yield "reader catalog", self.app.books
+            self.app._my_loans()
+            yield "my loans", self.app.page.loans
+
+        self.app.update()
+        self.assertLessEqual(self.app.winfo_width(), self.app.winfo_screenwidth())
+        self.assertLessEqual(self.app.winfo_height(), self.app.winfo_screenheight())
+        self.app.geometry("{}x{}".format(*self.app.minsize()))
+        for name, table in pages():
+            with self.subTest(page=name):
+                self.app.update()
                 widths = [table.tree.column(key, "width") for key in table.tree["columns"]]
                 self.assertLessEqual(sum(widths), table.tree.winfo_width())
+                right = self.app.winfo_rootx() + self.app.winfo_width()
+                bottom = self.app.winfo_rooty() + self.app.winfo_height()
+                for widget in walk(self.app.page):
+                    if isinstance(widget, (RoundedButton, RoundedEntry)):
+                        self.assertTrue(widget.winfo_ismapped())
+                        self.assertGreaterEqual(widget.winfo_width(), widget.winfo_reqwidth())
+                        self.assertGreaterEqual(widget.winfo_height(), widget.winfo_reqheight())
+                        self.assertLessEqual(widget.winfo_rootx() + widget.winfo_width(), right)
+                        self.assertLessEqual(widget.winfo_rooty() + widget.winfo_height(), bottom)
 
     def test_text_contrast(self):
         """UI-08"""
         self.open_copies()
         self.add_loans()
-        LoanWindow(self.app, self.path)
-        LoanWindow(self.app, self.path, reports=True)
-        MemberWindow(self.app, self.app.member_repository)
+        LoanPage(self.app, self.path)
+        LoanPage(self.app, self.path, reports=True)
+        MemberPage(self.app, self.app.member_repository)
         BookForm(self.app, self.app._save_book)
         ConfirmDeleteDialog(self.app)
         self.app._new_admin()
@@ -371,9 +455,9 @@ class InterfaceTests(unittest.TestCase):
                     with self.subTest(window=window, text=text):
                         self.assertFalse(text.isascii())
 
-        LoanWindow(self.app, self.path)
-        LoanWindow(self.app, self.path, reports=True)
-        MemberWindow(self.app, self.app.member_repository)
+        LoanPage(self.app, self.path)
+        LoanPage(self.app, self.path, reports=True)
+        MemberPage(self.app, self.app.member_repository)
         self.open_copies()
         BookForm(self.app, self.app._save_book)
         ConfirmDeleteDialog(self.app)
@@ -436,7 +520,7 @@ class InterfaceTests(unittest.TestCase):
         for key in ("password", "confirm"):
             self.assertEqual(self.app.form.fields[key].cget("show"), "\u2022")
         self.sign_in("admin")
-        members = MemberWindow(self.app, self.app.member_repository)
+        members = MemberPage(self.app, self.app.member_repository)
         book = BookForm(self.app, self.app._save_book)
         self.assertFalse(self.app.search_entry.master.exact_keys)
         self.assertFalse(members.search_entry.master.exact_keys)

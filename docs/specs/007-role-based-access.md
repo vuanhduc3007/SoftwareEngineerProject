@@ -1,6 +1,4 @@
-# Role permissions and borrowing
 
-Retrospective specification for the reader extension in 3.4.
 
 ## User story
 

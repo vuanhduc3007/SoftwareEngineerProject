@@ -1,6 +1,3 @@
-# Book catalog
-
-Retrospective specification for WBS 1.5–1.6 and the 3.4 deletion fix.
 
 ## User story
 

@@ -172,32 +172,32 @@ class RoundedEntry(tk.Canvas):
 
 
 class NavItem(tk.Label):
-    """A sidebar entry. The current page has no command."""
+    """A sidebar entry. The entry of the page on screen is marked as current."""
 
-    def __init__(self, parent: tk.Misc, text: str, command=None) -> None:
-        current = command is None
-        color = COLOR_PRIMARY if current else COLOR_SIDEBAR
+    def __init__(self, parent: tk.Misc, text: str, command) -> None:
         super().__init__(
-            parent, text=text, anchor="w", padx=dp(14), pady=dp(9), bg=color,
-            fg="#ffffff" if current else COLOR_SIDEBAR_TEXT,
-            font=FONT_BOLD if current else FONT,
-            cursor="arrow" if current else "hand2", takefocus=0 if current else 1,
-            highlightthickness=dp(2), highlightbackground=color, highlightcolor="#ffffff",
+            parent, text=text, anchor="w", padx=dp(14), pady=dp(9), cursor="hand2", takefocus=1,
+            highlightthickness=dp(2), highlightcolor="#ffffff",
         )
-        if current:
-            return
-
-        def highlight(active: bool) -> None:
-            background = COLOR_SIDEBAR_HOVER if active else COLOR_SIDEBAR
-            self.configure(bg=background, highlightbackground=background,
-                           fg="#ffffff" if active else COLOR_SIDEBAR_TEXT)
-
+        self.set_current(False)
         for event in ("<Enter>", "<FocusIn>"):
-            self.bind(event, lambda _event: highlight(True))
+            self.bind(event, lambda _event: self._paint(True))
         for event in ("<Leave>", "<FocusOut>"):
-            self.bind(event, lambda _event: highlight(False))
+            self.bind(event, lambda _event: self._paint(False))
         for event in ("<ButtonRelease-1>", "<Return>", "<space>"):
             self.bind(event, lambda _event: command())
+
+    def set_current(self, current: bool) -> None:
+        self.current = current
+        self.configure(font=FONT_BOLD if current else FONT)
+        self._paint(False)
+
+    def _paint(self, active: bool) -> None:
+        background = COLOR_SIDEBAR_HOVER if active else COLOR_SIDEBAR
+        if self.current:
+            background = COLOR_PRIMARY
+        self.configure(bg=background, highlightbackground=background,
+                       fg="#ffffff" if active or self.current else COLOR_SIDEBAR_TEXT)
 
 
 class StatCards(tk.Frame):
