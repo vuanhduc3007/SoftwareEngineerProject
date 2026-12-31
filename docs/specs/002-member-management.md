@@ -1,6 +1,3 @@
-# Member records
-
-Retrospective specification for WBS 2.1 and 2.5.
 
 ## User story
 

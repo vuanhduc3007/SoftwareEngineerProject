@@ -1,6 +1,3 @@
-# Loan history CSV
-
-Retrospective specification for WBS 3.2 – 3.3.
 
 ## User story
 
