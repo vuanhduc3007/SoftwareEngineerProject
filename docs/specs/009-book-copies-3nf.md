@@ -63,13 +63,13 @@ Members and accounts do not change. The number of copies, the number available a
 - Moving a copy to another book, condition notes and printed labels are out of scope.
 - An earlier version of the application cannot open a converted library. It can open the saved copy.
 
-Automated tests cover every criterion. Check clipped text in the new window with a screenshot.
+Automated tests cover every criterion. Check clipped text on the Copies page with a screenshot.
 
 ## Glossary
 
 | English name | Vietnamese label |
 |---|---|
-| Copy, Copies (window and button), Copy ID | Cuốn sách, Các cuốn, Mã cuốn |
+| Copy, Copies (page and button), Copy ID | Cuốn sách, Các cuốn, Mã cuốn |
 | Number of copies, Free/total | Số cuốn, Còn/Tổng |
 | Add copy, Delete copy | Thêm cuốn, Xóa cuốn |
 

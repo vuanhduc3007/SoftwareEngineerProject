@@ -30,7 +30,7 @@ flowchart TD
 ## Control flow
 
 1. The launcher loads the package from src. LibraryApplication initializes the repositories and selects first-admin setup or sign-in.
-2. Successful login stores the account in memory. The main window selects controls by role. Management callbacks check the role again. Sign-out clears the session and destroys open windows.
+2. Successful login stores the account in memory. The main window selects controls by role. Management callbacks check the role again. Checkout, Members, Reports, My loans and Copies are pages inside the main window. Pages other than Copies stay in memory until sign-out and reload their data when shown. Sign-out clears the session and destroys every page and dialog.
 3. Reader checkout takes the member ID from the session. LoanRepository.borrow_book then picks the free copy with the lowest ID. Admin checkout takes a copy ID, a member ID and the date from the form and calls checkout_copy. Both acquire a write transaction before checking availability.
 4. A return updates only an open loan. Reports derive status from dates. Refresh queries the database again. Members and Checkout send a DataChanged event after a change, and the main window then recalculates its totals. Export reads the complete history independently of screen order.
 

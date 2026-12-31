@@ -23,6 +23,8 @@ py -m library_management.app
 - **Reader:** chọn **Tạo tài khoản độc giả** ở màn hình đăng nhập; nhập họ tên, email, mật khẩu từ 8 ký tự trở lên và xác nhận mật khẩu. Mỗi lần đăng ký tạo một hồ sơ thành viên mới. Reader có thể tìm sách, mượn sách và xem **Lịch sử mượn**.
 - **Sign out:** đăng xuất để đổi tài khoản.
 
+Mỗi mục ở thanh bên mở ngay trong cửa sổ chính, và mục đang mở được tô sáng. Nội dung đang nhập dở ở một mục được giữ lại khi chuyển sang mục khác, cho đến khi đăng xuất.
+
 Email là thông tin đăng nhập lưu trong máy; ứng dụng không gửi email xác minh. Liên hệ thành viên được chỉnh trong **Thành viên** không đổi thông tin đăng nhập của reader.
 
 ## 3. Tác vụ thường dùng
@@ -34,7 +36,7 @@ Email là thông tin đăng nhập lưu trong máy; ứng dụng không gửi em
 3. Chọn dòng sách rồi **Sửa** để cập nhật. Có thể double-click vào một dòng dữ liệu để mở form sửa. Sửa chữ hoa, chữ thường trong tên tác giả sẽ áp dụng cho mọi sách của tác giả đó; đổi sang tên khác chỉ áp dụng cho sách đang sửa.
 4. Chọn dòng rồi **Xóa**. Xác nhận trong hộp thoại để xóa. Sách có lịch sử mượn không thể bị xóa.
 5. Mỗi dòng là một đầu sách. Cột **Còn/Tổng** cho biết số cuốn đang có sẵn trên tổng số cuốn.
-6. Chọn dòng sách rồi **Các cuốn** để xem mã từng cuốn và người đang mượn. **Thêm cuốn** khi thư viện có thêm cuốn của sách đó, **Xóa cuốn** khi một cuốn không còn. Không xóa được cuốn cuối cùng hoặc cuốn có lịch sử mượn.
+6. Chọn dòng sách rồi **Các cuốn** để xem mã từng cuốn và người đang mượn. **Thêm cuốn** khi thư viện có thêm cuốn của sách đó, **Xóa cuốn** khi một cuốn không còn. Không xóa được cuốn cuối cùng hoặc cuốn có lịch sử mượn. Chọn **Quay lại** để về danh sách sách.
 7. Hai sách không được trùng ISBN. Nếu ứng dụng báo trùng, hãy thêm cuốn vào sách đã có.
 
 ### Quản lý thành viên (admin)
@@ -62,7 +64,7 @@ Email là thông tin đăng nhập lưu trong máy; ứng dụng không gửi em
 ### Dashboard, báo cáo và CSV (admin)
 
 1. Mở **Báo cáo** để xem số **Sách**, **Thành viên**, **Lượt mượn**, **Đang mượn**, **Quá hạn**, **Đã trả** và bảng lịch sử.
-2. Chọn **Làm mới** sau khi thay đổi dữ liệu ở cửa sổ khác.
+2. Số liệu tự cập nhật mỗi lần mở **Báo cáo**. Chọn **Làm mới** để tải lại khi đang ở trang này.
 3. Chọn **Xuất CSV**, chọn nơi lưu và tên file. Tên cột và trạng thái trong file CSV giữ tiếng Anh. CSV có mười cột: Loan ID, Book ID, Copy ID, Book title, Member ID, Member name, Checkout date, Due date, Return date, Status. Excel có thể mở trực tiếp file CSV.
 
 ### Gõ tiếng Việt

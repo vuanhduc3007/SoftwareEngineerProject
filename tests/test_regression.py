@@ -1,4 +1,4 @@
-"""Regression tests that drive the main workflows through the application windows."""
+"""Regression tests that drive the main workflows through the application pages."""
 
 import csv
 import tempfile
@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from library_management.app import BookForm, LibraryApplication, LoanWindow, MemberWindow
+from library_management.app import BookForm, LibraryApplication, LoanPage, MemberPage
 from library_management.database import connection_scope
 from library_management.widgets import DataTable
 
@@ -48,12 +48,12 @@ class ApplicationRegressionTests(unittest.TestCase):
             self.app = None
 
     def open_members(self):
-        window = MemberWindow(self.app, self.app.member_repository)
+        window = MemberPage(self.app, self.app.member_repository)
         window.wait_window = lambda _window=None: None
         return window
 
     def open_loans(self):
-        return LoanWindow(self.app, self.database_path)
+        return LoanPage(self.app, self.database_path)
 
     @staticmethod
     def rows(table):
@@ -111,7 +111,7 @@ class ApplicationRegressionTests(unittest.TestCase):
         self.assertEqual(self.app.repository.get_book(book).available, 0)
         self.assertEqual(self.app.loan_repository.list_loans(reader.member_id)[0]["book_id"], book)
         self.app._my_loans()
-        window = next(w for w in self.app.winfo_children() if isinstance(w, tk.Toplevel))
+        window = self.app.page
         self.assertEqual([row[0] for row in self.rows(window.loans.tree)], ["Clean Code"])
         self.app._show_form("login")
         self.assertFalse(window.winfo_exists())
@@ -326,7 +326,7 @@ class ApplicationRegressionTests(unittest.TestCase):
             self.app.repository.list_copies(book_ids[1])[0]["id"], member_id, yesterday, yesterday)
 
         self.app._open_reports()
-        reports = self.app.winfo_children()[-1]
+        reports = self.app.page
         self.assertEqual(
             self.totals(reports),
             {"Books": 4, "Members": 1, "Loans": 2, "Active": 1, "Overdue": 1, "Returned": 0},

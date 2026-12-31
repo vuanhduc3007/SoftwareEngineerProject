@@ -56,10 +56,10 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 |---|---|---|
 | RP-01 | dashboard_counts | test_empty_dashboard_and_report |
 | RP-02 | loan_report, dashboard_counts | test_dashboard_and_report_match_saved_records |
-| RP-03 | LoanWindow._refresh_history | test_reports_match_saved_records_and_export |
+| RP-03 | LoanPage._refresh_history | test_reports_match_saved_records_and_export |
 | CSV-01 | export_loan_history | test_export_writes_expected_fields_for_each_status |
 | CSV-02 | export_loan_history | test_export_preserves_vietnamese_text_commas_quotes_and_newlines and [Excel check](test-3.3.md) |
-| CSV-03 | LoanWindow._export_csv | test_export_handles_empty_history_cancel_and_unwritable_file |
+| CSV-03 | LoanPage._export_csv | test_export_handles_empty_history_cancel_and_unwritable_file |
 | CSV-04 | export_loan_history | test_export_replaces_an_existing_file |
 
 ## [Accounts](specs/006-authentication.md) and [permissions](specs/007-role-based-access.md)
@@ -82,16 +82,18 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 |---|---|---|
 | UI-01 | _build_sidebar | test_sidebar_matches_role |
 | UI-02 | _refresh_totals | test_totals_match_role |
-| UI-03 | DataChanged event, _refresh_catalog | test_totals_follow_changes_in_other_windows |
-| UI-04 | StatCards, LoanWindow._refresh_history | test_reports_totals_are_separate_and_match_rows and test_reports_match_saved_records_and_export |
+| UI-03 | DataChanged event, _refresh_catalog | test_totals_follow_changes_on_other_pages |
+| UI-04 | StatCards, LoanPage._refresh_history | test_reports_totals_are_separate_and_match_rows and test_reports_match_saved_records_and_export |
 | UI-05 | DataTable.STATUS_COLORS | test_status_is_text_with_supporting_color |
 | UI-06 | DataTable.set_rows | test_empty_message_appears_only_without_rows |
 | UI-07 | RoundedButton, NavItem | test_buttons_work_from_the_keyboard and test_return_on_cancel_does_not_delete |
 | UI-08 | theme colors | test_text_contrast |
-| UI-09 | fit_window, DataTable._fit_columns, enable_high_dpi | test_windows_fit_screen_and_show_every_column. Linux screenshots at 1366×768, at minimum size and at 150% showed no clipping. Sharpness on Windows needs a manual check. |
+| UI-09 | fit_window, DataTable._fit_columns, enable_high_dpi | test_pages_fit_screen_and_show_every_column. Before the pages moved into the main window, Linux screenshots at 1366×768, at minimum size and at 150% showed no clipping. Sharpness on Windows needs a manual check. |
 | UI-10 | app.py, signin.py, dialogs.py, DataTable.STATUS_LABELS | test_windows_are_in_vietnamese, test_messages_are_in_vietnamese and test_message_dialogs |
 | UI-11 | configure_input | test_only_fields_without_vietnamese_words_take_exact_keys and test_focus_configures_the_input_method. Check the visible result with a Vietnamese keyboard on Windows. |
 | UI-12 | configure_input, RoundedEntry.exact_keys | Same tests and manual check as UI-11. |
+| UI-13 | Page, _show_page, NavItem.set_current | test_pages_open_in_the_main_window and test_copies_page_returns_to_the_catalog |
+| UI-14 | _open_page, _show_page | test_pages_keep_input_and_show_current_data and test_hidden_page_gets_no_keys |
 | SD-01 | add_sample_data | test_fills_empty_library_and_keeps_accounts |
 | SD-02 | add_sample_data | test_changes_nothing_when_a_book_or_member_exists |
 | SD-03 | BOOKS, MEMBERS | test_sample_records_are_placeholders_with_valid_isbns |
@@ -106,13 +108,13 @@ On Windows, Python with Tkinter ran `py -m unittest discover -s tests` with PYTH
 | NF-02 | UNIQUE_ISBN, BookRepository._write | test_isbn_identifies_one_book |
 | NF-03 | list_loans | test_one_edit_reaches_every_copy_and_loan |
 | CP-01 | BookForm, add_book | test_number_of_copies and test_book_form_asks_for_number_of_copies |
-| CP-02 | SELECT_BOOKS, _load_books | test_copies_window and test_reader_sees_a_book_while_a_copy_is_free |
-| CP-03 | CopyWindow, list_copies | test_copies_window |
-| CP-04, CP-05 | add_copy, delete_copy | test_add_and_delete_copies and test_copies_window |
+| CP-02 | SELECT_BOOKS, _load_books | test_copies_page and test_reader_sees_a_book_while_a_copy_is_free |
+| CP-03 | CopyPage, list_copies | test_copies_page |
+| CP-04, CP-05 | add_copy, delete_copy | test_add_and_delete_copies and test_copies_page |
 | CP-06 | delete_book | test_delete_book_with_copies |
 | CP-07 | checkout_copy | test_desk_lends_the_copy_with_the_given_code |
 | CP-08 | borrow_book | test_reader_gets_the_lowest_free_copy and test_reader_sees_a_book_while_a_copy_is_free. A separate probe with four simultaneous borrowers and two copies found no double loan in 100 rounds. |
-| CP-09 | loan_report, export_loan_history | test_copies_window, test_full_workflow_persists_and_exports_after_restart and test_export_writes_expected_fields_for_each_status |
+| CP-09 | loan_report, export_loan_history | test_copies_page, test_full_workflow_persists_and_exports_after_restart and test_export_writes_expected_fields_for_each_status |
 | CP-10 | _open_copies | test_reader_access_and_private_history |
 | MG-01 | _separate_copies | test_upgrade_keeps_codes_loans_and_accounts and test_upgraded_library_has_the_same_tables_as_a_new_one |
 | MG-02, MG-03 | _separate_copies | test_upgrade_keeps_codes_loans_and_accounts |
